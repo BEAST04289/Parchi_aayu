@@ -223,7 +223,7 @@ async function main() {
   await check('P3', 'Original page opens from the brief for staff; never without a staff session', async () => {
     await staff.getByTestId('pages').getByRole('button', { name: 'Open source p1' }).waitFor({ timeout: 8000 });
     await staff.getByTestId('pages').getByRole('button', { name: 'Open source p1' }).click();
-    const img = staff.getByRole('img', { name: 'Original page p1' });
+    const img = staff.getByRole('dialog', { name: 'Source evidence' }).getByRole('img', { name: 'Original page p1' });
     await img.waitFor();
     const w = await waitFor(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth), 8000, 'image load');
     await staff.screenshot({ path: path.join(SHOTS, 'staff-drawer-page-failed-1366x768.png') });
@@ -436,10 +436,17 @@ async function main() {
   });
 
   // ---------------- Kiosk flow, screenshots ----------------
-  await check('K1', 'Uploads are skippable; intake completes; done message only after save', async () => {
+  await check('K1', 'Uploads are skippable; follow-ups skippable; intake completes; done message only after save', async () => {
     await kiosk.getByRole('button', { name: 'सही है' }).click();
     await kiosk.screenshot({ path: path.join(SHOTS, 'kiosk-papers-390x844.png') });
     await kiosk.getByTestId('papers-next').click();
+    for (let i = 0; i < 4; i++) {
+      await sleep(400);
+      if (await kiosk.getByTestId('finish').isVisible().catch(() => false)) break;
+      const skip = kiosk.getByTestId('q-skip');
+      if (await skip.isVisible().catch(() => false)) await skip.click();
+    }
+    await kiosk.getByTestId('finish').waitFor({ timeout: 8000 });
     await kiosk.screenshot({ path: path.join(SHOTS, 'kiosk-check-390x844.png') });
     await kiosk.getByTestId('finish').click();
     const t = await kiosk.getByTestId('done').textContent();

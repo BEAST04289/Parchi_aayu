@@ -7,9 +7,45 @@ import { z } from 'zod';
 
 const SCHEMA = z.toJSONSchema(TranscriptExtraction);
 
-/** Text-only extraction of a patient's answer with the local model (default) or Anthropic if explicitly selected. */
+async function extractTranscriptWithGemini(transcript: string, questionContext: string): Promise<{ items: TranscriptExtraction['items']; model: string }> {
+  if (!cfg.geminiKey) throw new ProviderError('config', 'GEMINI_API_KEY not set');
+  let res: Response;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.geminiModel)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.geminiKey },
+      signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: TRANSCRIPT_SYSTEM }] },
+        contents: [{ role: 'user', parts: [{ text: `QUESTION: ${questionContext}\n\nTRANSCRIPT:\n${transcript}` }] }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseJsonSchema: SCHEMA },
+      }),
+    });
+  } catch {
+    throw new ProviderError('gemini', 'Gemini unreachable');
+  }
+  if (!res.ok) throw new ProviderError('gemini', `Gemini HTTP ${res.status}`);
+  const j = (await res.json().catch(() => ({}))) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+  try {
+    return { items: TranscriptExtraction.parse(JSON.parse(text)).items, model: cfg.geminiModel };
+  } catch {
+    throw new ProviderError('invalid_response', 'Gemini output did not match the schema.');
+  }
+}
+
+/** Text-only extraction of a patient's answer with local Ollama (default), optional Gemini, or Anthropic. */
 export async function extractAnswer(transcript: string, questionContext: string): Promise<{ items: TranscriptExtraction['items']; model: string }> {
-  if (cfg.extractionProvider === 'anthropic') return { items: (await extractTranscript(transcript, questionContext)).items, model: process.env.PARCHI_MODEL || 'claude-opus-5-5' };
+  if (cfg.extractionProvider === 'anthropic') {
+    return { items: (await extractTranscript(transcript, questionContext)).items, model: process.env.PARCHI_MODEL || 'claude-opus-5-5' };
+  }
+  if (cfg.extractionProvider === 'gemini' && cfg.geminiKey) {
+    try {
+      return await extractTranscriptWithGemini(transcript, questionContext);
+    } catch {
+      // Fall through to Ollama or deterministic rule fallback in caller.
+    }
+  }
   let res: Response;
   try {
     res = await fetch(`${cfg.ollamaUrl}/api/chat`, {

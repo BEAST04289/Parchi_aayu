@@ -1,16 +1,16 @@
 import { cookies } from 'next/headers';
 import { DEMO_COOKIE, demoCookieOptions, encodeDemo } from '@/lib/auth';
-import { db } from '@/lib/db';
+import { ensureDemoEncounter } from '@/lib/seed-demo';
 import { HttpError, json, route } from '@/lib/http';
 
 /**
- * Public, no-login entry for judges: issues a read-only demo cookie scoped to the one synthetic demo
- * encounter (alias from DEMO_ENCOUNTER_ALIAS, default D16). It grants no staff access and no writes.
+ * Public, no-login entry for judges: auto-seeds and issues a read-only demo cookie scoped to the
+ * synthetic demo encounter (alias from DEMO_ENCOUNTER_ALIAS, default D16).
  */
 export const POST = route(async (req: Request) => {
+  const id = await ensureDemoEncounter().catch(() => null);
+  if (!id) throw new HttpError(404, 'The demo encounter could not be initialized.');
   const alias = process.env.DEMO_ENCOUNTER_ALIAS || 'D16';
-  const rows = await (await db()).query<{ id: string }>('select id from encounters where alias = $1', [alias]);
-  if (!rows[0]) throw new HttpError(404, `The demo encounter (${alias}) is not on this server.`);
-  (await cookies()).set(DEMO_COOKIE, encodeDemo(rows[0].id), demoCookieOptions(req));
-  return json({ encounter_id: rows[0].id, alias });
+  (await cookies()).set(DEMO_COOKIE, encodeDemo(id), demoCookieOptions(req));
+  return json({ encounter_id: id, alias });
 });

@@ -1,0 +1,64 @@
+services:
+  ml:
+    build:
+      context: .
+      dockerfile: Dockerfile.ml
+      args:
+        WHISPER_MODEL: ${WHISPER_MODEL:-small}
+    environment:
+      ML_HOST: 0.0.0.0
+      ML_PORT: 8765
+      ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:-parchi-local-ml-token}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_COMPUTE: ${WHISPER_COMPUTE:-int8}
+    volumes:
+      - parchi-ml-cache:/root/.cache
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8765/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-3000}:3000"
+    depends_on:
+      ml:
+        condition: service_started
+    environment:
+      PORT: 3000
+      ML_SERVICE_URL: http://ml:8765
+      ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:-parchi-local-ml-token}
+      PARCHI_DEMO_MODE: ${PARCHI_DEMO_MODE:-1}
+      SESSION_SECRET: ${SESSION_SECRET:-parchi-local-demo-session-secret-32chars}
+      STAFF_PASSCODE: ${STAFF_PASSCODE:-}
+      SHOW_DEMO_PASSCODE: ${SHOW_DEMO_PASSCODE:-1}
+      DATABASE_URL: ${DATABASE_URL:-}
+      OCR_PROVIDER: ${OCR_PROVIDER:-paddle}
+      EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-ollama}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3-vl:4b-instruct}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_VISION_API_KEY: ${GOOGLE_VISION_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      ASR_PROVIDER: ${ASR_PROVIDER:-local}
+    volumes:
+      - parchi-pglite:/app/.data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  parchi-pglite:
+  parchi-ml-cache:

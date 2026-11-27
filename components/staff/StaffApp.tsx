@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import clsx from 'clsx';
 import { api, ApiError, timeHM } from '@/lib/client';
 import BriefView from './BriefView';
@@ -14,7 +15,7 @@ export default function StaffApp({ demoPasscode = null }: { demoPasscode?: strin
   const [me, setMe] = useState<Me | null | 'out'>(null);
   const load = useCallback(() => api<Me>('/api/staff/me').then(setMe).catch(() => setMe('out')), []);
   useEffect(() => { load(); }, [load]);
-  if (me === null) return <div className="p-6 text-ink-2">Loading…</div>;
+  if (me === null) return <div className="flex min-h-screen items-center justify-center bg-page p-6 text-[15px] text-ink-2">Loading clinician workspace…</div>;
   if (me === 'out') return <Login onDone={load} demoPasscode={demoPasscode} />;
   return <Workspace me={me} onLogout={async () => { await api('/api/staff/logout', { method: 'POST' }).catch(() => {}); setMe('out'); }} />;
 }
@@ -25,37 +26,63 @@ function Login({ onDone, demoPasscode }: { onDone: () => void; demoPasscode: str
   const [role, setRole] = useState<StaffRole>('doctor');
   const [err, setErr] = useState<string | null>(null);
   return (
-    <main className="mx-auto mt-16 max-w-[440px] rounded-2xl border border-line/70 bg-surface p-7 shadow-lift">
-      <Brand suffix="Staff workspace" size="lg" />
-      <p className="mt-1 text-[14px] text-ink-2">Synthetic demo. No real patient data.</p>
-      {demoPasscode && (
-        <div className="mt-3 rounded-md border border-teal bg-teal-soft p-3 text-[14px]" data-testid="demo-passcode">
-          <div><strong>Judges:</strong> the demo staff passcode is <code className="select-all rounded bg-surface px-1.5 py-0.5 font-mono text-[15px]">{demoPasscode}</code></div>
-          <button type="button" onClick={() => { setPasscode(demoPasscode); if (!name.trim()) setName('Judge'); }} className="mt-2 rounded-md border border-teal bg-surface px-3 py-1.5 font-medium text-teal hover:bg-page">Fill in for me</button>
-        </div>
-      )}
-      <form className="mt-4 grid gap-3" onSubmit={async (e) => {
-        e.preventDefault(); setErr(null);
-        unlockAudio();
-        try { await api('/api/staff/login', { method: 'POST', json: { passcode, name, role } }); onDone(); } catch (x) { setErr((x as Error).message); }
-      }}>
-        <label className="grid gap-1 text-[14px]">Staff passcode<input type="password" value={passcode} onChange={(e) => setPasscode(e.target.value)} className="rounded border border-line px-3 py-2 text-[16px]" autoComplete="current-password" /></label>
-        <label className="grid gap-1 text-[14px]">Your name<input value={name} onChange={(e) => setName(e.target.value)} className="rounded border border-line px-3 py-2 text-[16px]" placeholder="e.g. Sharma" /></label>
-        <fieldset className="grid gap-1 text-[14px]">
-          <legend>Demo roles</legend>
-          <div className="flex gap-2">
-            {(['doctor', 'nurse'] as const).map((r) => (
-              <label key={r} className={clsx('flex-1 cursor-pointer rounded border px-3 py-2 text-center', role === r ? 'border-teal bg-teal-soft' : 'border-line')}>
-                <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} className="sr-only" />{r === 'doctor' ? 'Doctor' : 'Nurse'}
-              </label>
-            ))}
+    <div className="min-h-screen bg-page">
+      <header className="border-b border-line/80 bg-surface px-4 py-3 shadow-card">
+        <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-3">
+          <Link href="/" className="hover:opacity-85"><Brand suffix="Clinician Workspace" /></Link>
+          <div className="flex items-center gap-2 text-[13px]">
+            <Link href="/" className="rounded-full border border-line bg-page px-3.5 py-1.5 font-medium text-ink hover:border-teal">← Voice Launchpad</Link>
+            <Link href="/demo" className="rounded-full border border-teal/30 bg-teal-soft px-3.5 py-1.5 font-semibold text-teal hover:border-teal">Read-only Demo</Link>
           </div>
-          <span className="text-[12px] text-ink-2">Anyone with the staff passcode can choose a role. This is a demo convenience, not production access control.</span>
-        </fieldset>
-        {err && <p className="rounded bg-red-soft p-2 text-red" role="alert">{err}</p>}
-        <button className="rounded-md bg-teal px-4 py-2 font-medium text-white">Sign in</button>
-      </form>
-    </main>
+        </div>
+      </header>
+      <main className="mx-auto mt-10 max-w-[460px] px-4 pb-12">
+        <div className="rounded-2xl border border-line/80 bg-surface p-7 shadow-lift">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-2.5 py-0.5 text-[11.5px] font-semibold uppercase tracking-wide text-teal">
+            Clinician &amp; Nurse Portal
+          </div>
+          <h1 className="mt-3 text-[24px] font-bold tracking-tight text-ink">Sign in to review patient briefs</h1>
+          <p className="mt-1 text-[14px] text-ink-2">Synthetic hackathon demo. Review voice intakes, original clips, and source-checked records.</p>
+          {demoPasscode && (
+            <div className="mt-4 rounded-xl border border-teal/30 bg-teal-soft/80 p-3.5 text-[14px]" data-testid="demo-passcode">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span><strong>Judges:</strong> demo passcode <code className="select-all rounded-md bg-surface px-2 py-0.5 font-mono text-[14px] font-semibold text-ink ring-1 ring-line">{demoPasscode}</code></span>
+                <button type="button" onClick={() => { setPasscode(demoPasscode); if (!name.trim()) setName('Judge'); }} className="rounded-lg bg-teal px-3 py-1.5 text-[13px] font-semibold text-white shadow-card hover:opacity-95">Fill in for me</button>
+              </div>
+            </div>
+          )}
+          <form className="mt-5 grid gap-4" onSubmit={async (e) => {
+            e.preventDefault(); setErr(null);
+            unlockAudio();
+            try { await api('/api/staff/login', { method: 'POST', json: { passcode, name, role } }); onDone(); } catch (x) { setErr((x as Error).message); }
+          }}>
+            <label className="grid gap-1.5 text-[13.5px] font-medium text-ink">
+              Staff passcode
+              <input type="password" value={passcode} onChange={(e) => setPasscode(e.target.value)} className="rounded-xl border border-line bg-page/50 px-3.5 py-2.5 text-[15.5px] focus:border-teal focus:bg-surface focus:outline-none" autoComplete="current-password" />
+            </label>
+            <label className="grid gap-1.5 text-[13.5px] font-medium text-ink">
+              Your name
+              <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-xl border border-line bg-page/50 px-3.5 py-2.5 text-[15.5px] focus:border-teal focus:bg-surface focus:outline-none" placeholder="e.g. Sharma" />
+            </label>
+            <fieldset className="grid gap-1.5 text-[13.5px]">
+              <legend className="font-medium text-ink">Demo roles</legend>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(['doctor', 'nurse'] as const).map((r) => (
+                  <label key={r} className={clsx('cursor-pointer rounded-xl border-2 px-3 py-2.5 text-center', role === r ? 'border-teal bg-teal-soft/80 shadow-card' : 'border-line bg-surface hover:border-teal/40')}>
+                    <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} className="sr-only" />
+                    <span className="block text-[14.5px] font-semibold text-ink">{r === 'doctor' ? 'Doctor' : 'Nurse'}</span>
+                    <span className="block text-[11.5px] text-ink-2">{r === 'doctor' ? 'Brief & review' : 'Source check queue'}</span>
+                  </label>
+                ))}
+              </div>
+              <span className="text-[12px] text-ink-2">Anyone with the staff passcode can choose a role. This is a demo convenience, not production access control.</span>
+            </fieldset>
+            {err && <p className="rounded-xl border border-red/30 bg-red-soft p-3 text-[14px] text-red" role="alert">{err}</p>}
+            <button className="mt-1 min-h-[46px] rounded-xl bg-teal px-4 py-2.5 text-[15.5px] font-semibold text-white shadow-card hover:bg-ink">Sign in</button>
+          </form>
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -76,53 +103,91 @@ function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const ocrLocal = p.ocr.provider.includes('local');
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <AlertBar onOpenEncounter={(id) => setSel(id)} />
-      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line/70 bg-surface/95 px-4 py-2.5 shadow-card backdrop-blur">
-        <Brand suffix="Staff workspace" />
-        {me.system.db === 'local' && <span className="rounded-full bg-amber-soft px-2.5 py-0.5 text-[12px] font-semibold tracking-wide text-amber ring-1 ring-amber/20" data-testid="local-db">LOCAL DEV DATABASE</span>}
-        <span className="text-[13px] text-ink-2" data-testid="providers" title="Status when this page loaded">
-          OCR: {p.ocr.provider}{ocrLocal ? (me.system.ml_ok ? ' ✓' : ' · not running') : p.ocr.configured ? ' ✓' : ' · not configured'} · Extraction: {p.extraction.provider}{p.extraction.provider.includes('Ollama') ? (me.system.ollama_ok ? ' ✓' : ' · not running') : p.extraction.configured ? ' ✓' : ' · not configured'}
+    <div className="flex min-h-screen flex-col bg-page">
+      <AlertBar onOpenEncounter={(id) => { setSel(id); setCreating(false); }} />
+      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line/80 bg-surface/95 px-4 py-2.5 shadow-card backdrop-blur">
+        <Link href="/" className="shrink-0 hover:opacity-85" title="Back to Voice Launchpad">
+          <Brand suffix="Staff workspace" />
+        </Link>
+        {me.system.db === 'local' && (
+          <span className="shrink-0 rounded-full bg-amber-soft px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-amber ring-1 ring-amber/25" data-testid="local-db">
+            LOCAL DEV DATABASE
+          </span>
+        )}
+        <span className="hidden min-w-0 max-w-[320px] xl:max-w-[440px] items-center gap-1.5 rounded-full bg-page px-2.5 py-1 text-[11.5px] text-ink-2 ring-1 ring-line lg:inline-flex" data-testid="providers" title={`OCR: ${p.ocr.provider} · Extraction: ${p.extraction.provider}`}>
+          <span className={clsx('h-2 w-2 shrink-0 rounded-full', me.system.ml_ok ? 'bg-teal' : 'bg-amber')} aria-hidden />
+          <span className="truncate">
+            OCR: {p.ocr.provider}{ocrLocal ? (me.system.ml_ok ? ' ✓' : ' · not running') : p.ocr.configured ? ' ✓' : ' · not configured'} · Extraction: {p.extraction.provider}{p.extraction.provider.includes('Ollama') ? (me.system.ollama_ok ? ' ✓' : ' · not running') : p.extraction.configured ? ' ✓' : ' · not configured'}
+          </span>
         </span>
         {sel && (
-          <div className="flex items-center gap-1 text-[13px]" aria-label="Processing mode for new uploads">
+          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-page p-0.5 text-[12px] ring-1 ring-line" aria-label="Processing mode for new uploads">
             {(['live', 'replay'] as const).map((m) => (
               <button key={m} onClick={async () => { try { await api(`/api/encounters/${sel}/mode`, { method: 'POST', json: { mode: m } }); await loadEncs(); } catch (e) { alert((e as Error).message); } }}
-                className={clsx('rounded-full px-2.5 py-0.5 text-[12px] font-semibold tracking-wide', mode === m ? (m === 'live' ? 'bg-teal text-white shadow-card' : 'bg-amber text-white shadow-card') : 'border border-line text-ink-2 hover:bg-page')}>
+                className={clsx('rounded-full px-2.5 py-1 text-[11.5px] font-semibold tracking-wide', mode === m ? (m === 'live' ? 'bg-teal text-white shadow-card' : 'bg-amber text-white shadow-card') : 'text-ink-2 hover:text-ink')}>
                 {m === 'live' ? 'LIVE' : 'FIXTURE REPLAY'}
               </button>
             ))}
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2 text-[14px]">
-          <span className="rounded-full bg-page px-2.5 py-0.5 ring-1 ring-line" title="Demo role chosen at sign-in">Demo role: {me.role === 'doctor' ? 'Doctor' : 'Nurse'}</span>
-          <span>{me.actor}</span>
-          <button onClick={onLogout} className="rounded-full border border-line px-3 py-1 hover:bg-page">Sign out</button>
+        <div className="ml-auto flex shrink-0 items-center gap-2 text-[13px]">
+          <span className="rounded-full bg-teal-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-teal ring-1 ring-teal/20" title="Demo role chosen at sign-in">Demo role: {me.role === 'doctor' ? 'Doctor' : 'Nurse'}</span>
+          <span className="font-medium text-ink">{me.actor}</span>
+          <button onClick={onLogout} className="rounded-full border border-line bg-surface px-3 py-1 text-[12.5px] font-medium text-ink-2 hover:border-ink hover:text-ink">Sign out</button>
         </div>
       </header>
       <div className="flex flex-1">
-        <aside className="w-[216px] shrink-0 border-r border-line/70 bg-surface p-3">
-          <button onClick={() => setCreating(true)} className="mb-2 w-full rounded-lg bg-teal px-3 py-2.5 text-[14px] font-semibold text-white shadow-card hover:shadow-lift">+ Create encounter</button>
-          <a href="/demo" className="mb-4 block w-full rounded-lg border border-teal/40 bg-teal-soft/50 px-3 py-2 text-center text-[14px] font-medium text-teal hover:border-teal hover:bg-teal-soft" data-testid="open-demo">View demo patient (read-only)</a>
-          <div className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">Synthetic demo encounters</div>
-          <ul className="grid gap-1">
-            {encs.map((e) => (
-              <li key={e.id}>
-                <button onClick={() => { setSel(e.id); setCreating(false); }} className={clsx('w-full rounded-lg border-l-[3px] px-2.5 py-1.5 text-left', sel === e.id ? 'border-teal bg-teal-soft' : 'border-transparent hover:bg-page')} data-testid={`enc-${e.alias}`}>
-                  <div className="flex items-center justify-between text-[14px] font-semibold"><span>{e.alias}</span>{e.open_alert && <span className="rounded bg-red px-1.5 text-[11px] text-white">HELP</span>}</div>
-                  <div className="text-[13px] text-ink-2">{e.patient_name}{e.patient_age !== null ? `, ${e.patient_age}` : ''} · {e.status === 'ready' ? 'ready' : e.status === 'paused_urgent' ? 'paused' : 'intake'}</div>
-                </button>
-              </li>
-            ))}
+        <aside className="w-[248px] shrink-0 border-r border-line/80 bg-surface p-3.5">
+          <button onClick={() => setCreating(true)} className="mb-2.5 w-full rounded-xl bg-teal px-3 py-2.5 text-[14px] font-semibold text-white shadow-card hover:bg-ink">+ Create encounter</button>
+          <div className="mb-4 flex flex-col gap-1.5">
+            <Link href="/demo" className="block w-full rounded-xl border border-teal/30 bg-teal-soft/60 px-3 py-2 text-center text-[13px] font-semibold text-teal hover:border-teal hover:bg-teal-soft" data-testid="open-demo">View demo patient (read-only)</Link>
+            <Link href="/" className="block w-full rounded-xl border border-line bg-page/70 px-3 py-1.5 text-center text-[12.5px] font-medium text-ink-2 hover:border-ink hover:text-ink">← Voice Intake Launchpad</Link>
+          </div>
+          <div className="mb-2 flex items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">
+            <span>Synthetic encounters</span>
+            <span className="rounded-full bg-page px-1.5 py-0.5 font-mono text-[10.5px] text-ink">{encs.length}</span>
+          </div>
+          <ul className="flex flex-col gap-1.5">
+            {encs.map((e) => {
+              const active = sel === e.id && !creating;
+              const statusDot = e.status === 'paused_urgent' ? 'bg-red' : e.status === 'ready' ? 'bg-teal' : 'bg-amber';
+              return (
+                <li key={e.id} className="min-w-0">
+                  <button
+                    onClick={() => { setSel(e.id); setCreating(false); }}
+                    className={clsx(
+                      'block w-full min-w-0 rounded-xl border px-3 py-2 text-left',
+                      active
+                        ? 'border-teal/40 bg-teal-soft/80 shadow-card ring-1 ring-teal/15'
+                        : 'border-line/70 bg-page/40 hover:border-line hover:bg-surface',
+                    )}
+                    data-testid={`enc-${e.alias}`}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[13px] font-semibold">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-ink">
+                        <span className={clsx('h-2 w-2 rounded-full', statusDot)} aria-hidden />
+                        {e.alias}
+                      </span>
+                      {e.open_alert && <span className="rounded-md bg-red px-1.5 py-0.5 text-[10.5px] font-bold tracking-wide text-white">HELP</span>}
+                    </div>
+                    <div className="mt-0.5 truncate text-[13.5px] font-medium text-ink">{e.patient_name}{e.patient_age !== null ? `, ${e.patient_age}` : ''}</div>
+                    <div className="text-[11.5px] text-ink-2">
+                      {e.status === 'ready' ? 'Intake complete' : e.status === 'paused_urgent' ? 'Paused · alert open' : 'Intake active'}
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </aside>
         <main className="min-w-0 flex-1">
           {creating ? <CreateEncounter onCreated={(id) => { loadEncs(); setSel(id); }} onClose={() => setCreating(false)} />
             : sel ? (
-              <div className="flex min-w-0">
+              <div className="flex min-w-0 flex-col xl:flex-row">
                 <div className="min-w-0 flex-1">
-                  <div className="mx-auto flex max-w-[1100px] justify-end px-5 pt-3">
-                    <button onClick={() => setSide((v) => !v)} className="rounded-md border border-teal px-3 py-1.5 text-[14px] font-medium text-teal hover:bg-teal-soft" data-testid="toggle-kiosk">
+                  <div className="mx-auto flex max-w-[1100px] items-center justify-between gap-2 px-5 pt-3.5">
+                    <span className="text-[12.5px] font-medium text-ink-2">Live clinician view · auto-syncing every 2 s</span>
+                    <button onClick={() => setSide((v) => !v)} className={clsx('rounded-full border px-3.5 py-1.5 text-[13px] font-semibold shadow-card', side ? 'border-ink bg-ink text-white' : 'border-teal bg-surface text-teal hover:bg-teal-soft')} data-testid="toggle-kiosk">
                       {side ? 'Hide patient kiosk' : 'Show patient kiosk side-by-side'}
                     </button>
                   </div>
@@ -131,7 +196,27 @@ function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
                 {side && <KioskSide key={sel} encounterId={sel} />}
               </div>
             )
-              : <div className="p-8 text-ink-2"><p className="text-[18px] text-ink">No encounter selected.</p><p className="mt-1">Create an encounter, then open its kiosk link or QR code on the patient&apos;s device. The brief fills in as the patient types and uploads papers.</p></div>}
+              : (
+                <div className="mx-auto max-w-[780px] p-8">
+                  <div className="rounded-2xl border border-line/80 bg-surface p-7 shadow-card">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-3 py-1 text-[12px] font-semibold text-teal">
+                      Clinician Workspace Ready
+                    </span>
+                    <h2 className="mt-3 text-[24px] font-bold tracking-tight text-ink">No encounter selected.</h2>
+                    <p className="mt-1.5 max-w-[58ch] text-[15px] leading-relaxed text-ink-2">
+                      Select any patient encounter on the left rail to inspect their 60-second voice brief, audio recordings, and source evidence—or create a new encounter with a QR kiosk link.
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <button onClick={() => setCreating(true)} className="rounded-xl bg-teal px-4 py-2.5 text-[14.5px] font-semibold text-white shadow-card hover:bg-ink">+ Create patient encounter</button>
+                      {encs.slice(0, 2).map((e) => (
+                        <button key={e.id} onClick={() => setSel(e.id)} className="rounded-xl border border-line bg-page px-4 py-2.5 text-[14px] font-medium text-ink hover:border-teal hover:bg-teal-soft/50">
+                          Open {e.alias} ({e.patient_name}) →
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
         </main>
       </div>
       {drawer && <EvidenceDrawer key={`${drawer.sourceId}:${drawer.factId}`} sourceId={drawer.sourceId} factId={drawer.factId} onClose={closeDrawer} returnFocus={drawer.trigger} />}
@@ -146,34 +231,41 @@ function CreateEncounter({ onCreated, onClose }: { onCreated: (id: string) => vo
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<{ id: string; alias: string; kiosk_url: string; qr_data_url: string } | null>(null);
   if (made) return (
-    <div className="max-w-[640px] p-6" data-testid="created">
-      <h2 className="text-[24px] font-semibold">Encounter {made.alias} created</h2>
-      <p className="mt-1 text-ink-2">Scan on the patient device, or open the link there. Anyone with this link can add to this encounter only.</p>
-      <img src={made.qr_data_url} alt="QR code for the kiosk link" className="mt-4 h-[240px] w-[240px] rounded border border-line" />
-      <p className="mt-3 break-all rounded bg-surface p-2 font-mono text-[13px]" data-testid="kiosk-url">{made.kiosk_url}</p>
-      <div className="mt-3 flex gap-2">
-        <a href={made.kiosk_url} target="_blank" rel="noreferrer" className="rounded-md border border-line px-3 py-2">Open kiosk in a new tab</a>
-        <button onClick={() => { onCreated(made.id); onClose(); }} className="rounded-md bg-teal px-3 py-2 text-white">Go to brief</button>
+    <div className="mx-auto max-w-[660px] p-6" data-testid="created">
+      <div className="rounded-2xl border border-line/80 bg-surface p-6 shadow-lift">
+        <div className="inline-flex rounded-full bg-teal-soft px-3 py-0.5 text-[12px] font-semibold text-teal">Kiosk link active</div>
+        <h2 className="mt-2 text-[24px] font-bold tracking-tight text-ink">Encounter {made.alias} created</h2>
+        <p className="mt-1 text-[14.5px] text-ink-2">Scan on the patient device, or open the link there. Anyone with this link can add to this encounter only.</p>
+        <div className="mt-4 inline-block rounded-2xl border border-line bg-page p-3">
+          <img src={made.qr_data_url} alt="QR code for the kiosk link" className="h-[220px] w-[220px] rounded-lg bg-white" />
+        </div>
+        <p className="mt-4 break-all rounded-xl border border-line bg-page px-3.5 py-2.5 font-mono text-[13px] text-ink" data-testid="kiosk-url">{made.kiosk_url}</p>
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          <a href={made.kiosk_url} target="_blank" rel="noreferrer" className="rounded-xl border border-line bg-surface px-4 py-2 text-[14.5px] font-medium text-ink hover:border-teal">Open kiosk in a new tab</a>
+          <button onClick={() => { onCreated(made.id); onClose(); }} className="rounded-xl bg-teal px-4 py-2 text-[14.5px] font-semibold text-white shadow-card hover:bg-ink">Go to brief</button>
+        </div>
       </div>
     </div>
   );
   return (
-    <form className="grid max-w-[420px] gap-3 p-6" onSubmit={async (e) => {
-      e.preventDefault(); setErr(null);
-      try {
-        const r = await api<{ encounter: { id: string; alias: string }; kiosk_url: string; qr_data_url: string }>('/api/encounters', { method: 'POST', json: { patient_name: name, patient_age: age, patient_ref: ref } });
-        setMade({ id: r.encounter.id, alias: r.encounter.alias, kiosk_url: r.kiosk_url, qr_data_url: r.qr_data_url });
-        onCreated(r.encounter.id);
-      } catch (x) { setErr((x as Error).message); }
-    }}>
-      <h2 className="text-[24px] font-semibold">Create encounter</h2>
-      <p className="text-[14px] text-ink-2">Staff record identity once; the patient is not asked to register again.</p>
-      <label className="grid gap-1 text-[14px]">Patient name<input value={name} onChange={(e) => setName(e.target.value)} className="rounded border border-line px-3 py-2" required /></label>
-      <label className="grid gap-1 text-[14px]">Age<input value={age} onChange={(e) => setAge(e.target.value)} inputMode="numeric" className="rounded border border-line px-3 py-2" /></label>
-      <label className="grid gap-1 text-[14px]">Patient ID (optional)<input value={ref} onChange={(e) => setRef(e.target.value)} className="rounded border border-line px-3 py-2" /></label>
-      {err && <p className="rounded bg-red-soft p-2 text-red" role="alert">{err}</p>}
-      <div className="flex gap-2"><button className="rounded-md bg-teal px-4 py-2 text-white">Create</button><button type="button" onClick={onClose} className="rounded-md border border-line px-4 py-2">Cancel</button></div>
-    </form>
+    <div className="mx-auto max-w-[500px] p-6">
+      <form className="grid gap-4 rounded-2xl border border-line/80 bg-surface p-6 shadow-card" onSubmit={async (e) => {
+        e.preventDefault(); setErr(null);
+        try {
+          const r = await api<{ encounter: { id: string; alias: string }; kiosk_url: string; qr_data_url: string }>('/api/encounters', { method: 'POST', json: { patient_name: name, patient_age: age, patient_ref: ref } });
+          setMade({ id: r.encounter.id, alias: r.encounter.alias, kiosk_url: r.kiosk_url, qr_data_url: r.qr_data_url });
+          onCreated(r.encounter.id);
+        } catch (x) { setErr((x as Error).message); }
+      }}>
+        <h2 className="text-[22px] font-bold tracking-tight text-ink">Create encounter</h2>
+        <p className="text-[14px] text-ink-2">Staff record identity once; the patient is not asked to register again.</p>
+        <label className="grid gap-1 text-[13.5px] font-medium text-ink">Patient name<input value={name} onChange={(e) => setName(e.target.value)} className="rounded-xl border border-line bg-page/50 px-3.5 py-2 text-[15px] focus:border-teal focus:bg-surface focus:outline-none" required /></label>
+        <label className="grid gap-1 text-[13.5px] font-medium text-ink">Age<input value={age} onChange={(e) => setAge(e.target.value)} inputMode="numeric" className="rounded-xl border border-line bg-page/50 px-3.5 py-2 text-[15px] focus:border-teal focus:bg-surface focus:outline-none" /></label>
+        <label className="grid gap-1 text-[13.5px] font-medium text-ink">Patient ID (optional)<input value={ref} onChange={(e) => setRef(e.target.value)} className="rounded-xl border border-line bg-page/50 px-3.5 py-2 text-[15px] focus:border-teal focus:bg-surface focus:outline-none" /></label>
+        {err && <p className="rounded-xl bg-red-soft p-3 text-[14px] text-red" role="alert">{err}</p>}
+        <div className="flex gap-2.5 pt-1"><button className="rounded-xl bg-teal px-4 py-2 text-[14.5px] font-semibold text-white shadow-card hover:bg-ink">Create</button><button type="button" onClick={onClose} className="rounded-xl border border-line px-4 py-2 text-[14.5px] font-medium text-ink-2 hover:text-ink">Cancel</button></div>
+      </form>
+    </div>
   );
 }
 
@@ -222,17 +314,17 @@ function AlertBar({ onOpenEncounter }: { onOpenEncounter: (id: string) => void }
     <div role="alert" aria-live="assertive" data-testid="alert-bar">
       {offline && <div className="bg-amber px-4 py-1.5 text-[14px] font-medium text-white">{offline}</div>}
       {alerts.map((a) => (
-        <div key={a.id} className={clsx('flex flex-wrap items-center gap-3 px-4 py-2', a.acked_at ? 'bg-red-soft text-red' : 'bg-red text-white')} data-testid="alert-row">
-          <strong className="text-[16px]">URGENT · {a.alias} · {a.patient_name}</strong>
-          <span className="deva">{a.quote ? `patient said: “${a.quote}”` : 'Help requested from kiosk'}</span>
-          <span className="text-[13px]">Requested {timeHM(a.requested_at)} · {a.acked_at ? `Acknowledged by ${a.acked_by} ${timeHM(a.acked_at)}` : 'Not yet acknowledged'}</span>
+        <div key={a.id} className={clsx('flex flex-wrap items-center gap-3 border-b border-black/10 px-4 py-2.5', a.acked_at ? 'bg-red-soft text-red' : 'bg-red text-white')} data-testid="alert-row">
+          <strong className="text-[15.5px] tracking-tight">URGENT · {a.alias} · {a.patient_name}</strong>
+          <span className="deva font-medium">{a.quote ? `patient said: “${a.quote}”` : 'Help requested from kiosk'}</span>
+          <span className="text-[12.5px] opacity-90">Requested {timeHM(a.requested_at)} · {a.acked_at ? `Acknowledged by ${a.acked_by} ${timeHM(a.acked_at)}` : 'Not yet acknowledged'}</span>
           <span className="ml-auto flex gap-2">
-            <button onClick={() => onOpenEncounter(a.encounter_id)} className="rounded border border-current px-2 py-0.5 text-[14px]">Open {a.alias}</button>
+            <button onClick={() => onOpenEncounter(a.encounter_id)} className="rounded-lg border border-current/70 px-2.5 py-1 text-[13.5px] font-medium hover:bg-white/10">Open {a.alias}</button>
             {!a.acked_at
-              ? <button onClick={() => act(a.id, 'ack')} className="rounded bg-white px-3 py-0.5 text-[14px] font-semibold text-red">Acknowledge</button>
-              : <button onClick={() => act(a.id, 'resume')} className="rounded bg-red px-3 py-0.5 text-[14px] font-semibold text-white">Resume intake</button>}
+              ? <button onClick={() => act(a.id, 'ack')} className="rounded-lg bg-white px-3.5 py-1 text-[13.5px] font-semibold text-red shadow-card hover:bg-page">Acknowledge</button>
+              : <button onClick={() => act(a.id, 'resume')} className="rounded-lg bg-red px-3.5 py-1 text-[13.5px] font-semibold text-white shadow-card hover:bg-ink">Resume intake</button>}
           </span>
-          {!soundOk && !a.acked_at && <button onClick={() => { unlockAudio(); setSoundOk(chime()); }} className="text-[12px] underline">Enable alert sound</button>}
+          {!soundOk && !a.acked_at && <button onClick={() => { unlockAudio(); setSoundOk(chime()); }} className="text-[12px] font-medium underline opacity-90 hover:opacity-100">Enable alert sound</button>}
         </div>
       ))}
     </div>
@@ -247,13 +339,16 @@ function KioskSide({ encounterId }: { encounterId: string }) {
     api<{ kiosk_url: string }>(`/api/encounters/${encounterId}/kiosk-link`).then((r) => setPath(new URL(r.kiosk_url).pathname)).catch((e) => setErr((e as Error).message));
   }, [encounterId]);
   return (
-    <aside className="sticky top-0 flex h-screen w-[410px] shrink-0 flex-col border-l border-line bg-page p-2" aria-label="Patient kiosk" data-testid="kiosk-side">
-      <div className="mb-1 flex items-center justify-between text-[13px] text-ink-2">
-        <span>Patient kiosk (what the patient sees)</span>
-        {path && <a href={path} target="_blank" rel="noopener noreferrer" className="text-teal underline">Open in new tab</a>}
+    <aside className="flex h-[640px] w-full shrink-0 flex-col border-t border-line/80 bg-surface/70 p-3 backdrop-blur xl:sticky xl:top-[57px] xl:h-[calc(100vh-57px)] xl:w-[416px] xl:border-l xl:border-t-0" aria-label="Patient kiosk" data-testid="kiosk-side">
+      <div className="mb-2 flex items-center justify-between text-[12.5px] text-ink-2">
+        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+          <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />
+          Patient Kiosk (live preview)
+        </span>
+        {path && <a href={path} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal hover:underline">Open in new tab ↗</a>}
       </div>
-      {err && <p className="text-red">Kiosk link unavailable: {err}</p>}
-      {path && <iframe src={path} title="Patient kiosk" className="w-[390px] flex-1 rounded border border-line bg-surface" allow="camera; microphone" />}
+      {err && <p className="rounded-lg bg-red-soft p-2 text-[13px] text-red">Kiosk link unavailable: {err}</p>}
+      {path && <iframe src={path} title="Patient kiosk" className="mx-auto w-full max-w-[392px] flex-1 rounded-2xl border-2 border-line bg-surface shadow-lift" allow="camera; microphone" />}
     </aside>
   );
 }

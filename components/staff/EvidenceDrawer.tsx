@@ -48,31 +48,31 @@ export default function EvidenceDrawer({ sourceId, factId, onClose, returnFocus 
   const boxes = fact?.anchor?.boxes?.filter((b) => b.length === 4 && b[2] > b[0] && b[3] > b[1]) ?? [];
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-ink/20" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-40 flex justify-end bg-ink/30 backdrop-blur-[2px]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Source evidence"
-        className="flex h-full w-full max-w-[560px] flex-col border-l border-line/70 bg-surface shadow-lift outline-none">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        className="flex h-full w-full max-w-[560px] flex-col border-l border-line bg-surface shadow-lift outline-none">
+        <div className="flex items-center justify-between border-b border-line bg-page/60 px-5 py-3.5">
           <div>
-            <div className="text-[18px] font-semibold">Source {ev?.source.label ?? ''}</div>
-            {ev && <div className="text-[13px] text-ink-2">{describe(ev)}</div>}
+            <div className="text-[17px] font-bold tracking-tight text-ink">Source {ev?.source.label ?? ''}</div>
+            {ev && <div className="text-[12.5px] text-ink-2">{describe(ev)}</div>}
           </div>
-          <button onClick={onClose} className="rounded-md border border-line px-3 py-1.5 text-[14px] hover:bg-page" aria-label="Close evidence">Close</button>
+          <button onClick={onClose} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[13.5px] font-medium text-ink hover:border-ink" aria-label="Close evidence">Close</button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4">
-          {err && <p className="rounded bg-red-soft p-3 text-red">Source unavailable: {err}</p>}
-          {!ev && !err && <p className="text-ink-2">Loading source…</p>}
+        <div className="flex-1 overflow-y-auto p-5">
+          {err && <p className="rounded-xl bg-red-soft p-3.5 text-[14px] text-red">Source unavailable: {err}</p>}
+          {!ev && !err && <p className="text-[14.5px] text-ink-2">Loading source…</p>}
           {ev && ev.source.kind === 'page' && (
             <>
-              <div className="mb-2 flex items-center gap-2">
-                <button className="rounded border border-line px-2 py-1" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label="Zoom out">−</button>
-                <button className="rounded border border-line px-2 py-1" onClick={() => setZoom(1)}>Fit</button>
-                <button className="rounded border border-line px-2 py-1" onClick={() => setZoom((z) => Math.min(4, z + 0.5))} aria-label="Zoom in">+</button>
-                <span className="text-[13px] text-ink-2">{Math.round(zoom * 100)}%</span>
-                {ev.source.file_url && <a href={ev.source.file_url} target="_blank" rel="noopener noreferrer" className="rounded border border-line px-2 py-1 text-[13px] text-teal hover:bg-teal-soft">Open full size</a>}
-                {openMs !== null && <span className="ml-auto text-[12px] text-ink-2" data-testid="evidence-open-ms">opened in {openMs} ms</span>}
+              <div className="mb-3 flex items-center gap-1.5 rounded-xl border border-line bg-page/70 p-1.5">
+                <button className="rounded-lg bg-surface px-2.5 py-1 text-[14px] font-semibold ring-1 ring-line hover:border-teal" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label="Zoom out">−</button>
+                <button className="rounded-lg bg-surface px-2.5 py-1 text-[13px] font-medium ring-1 ring-line hover:border-teal" onClick={() => setZoom(1)}>Fit</button>
+                <button className="rounded-lg bg-surface px-2.5 py-1 text-[14px] font-semibold ring-1 ring-line hover:border-teal" onClick={() => setZoom((z) => Math.min(4, z + 0.5))} aria-label="Zoom in">+</button>
+                <span className="px-1.5 font-mono text-[12.5px] text-ink-2">{Math.round(zoom * 100)}%</span>
+                {ev.source.file_url && <a href={ev.source.file_url} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-surface px-2.5 py-1 text-[12.5px] font-semibold text-teal ring-1 ring-teal/30 hover:bg-teal-soft">Open full size</a>}
+                {openMs !== null && <span className="ml-auto pr-1 text-[11.5px] text-ink-2" data-testid="evidence-open-ms">opened in {openMs} ms</span>}
               </div>
               {ev.source.file_url ? (
-                <div className="overflow-auto rounded border border-line bg-page" style={{ maxHeight: '58vh' }}>
+                <div className="overflow-auto rounded-xl border border-line bg-page" style={{ maxHeight: '58vh' }}>
                   <div className="relative" style={{ width: `${zoom * 100}%` }}>
                     <img src={ev.source.file_url} alt={`Original page ${ev.source.label}`} className="block w-full"
                       onLoad={() => setOpenMs((m) => m ?? Math.round(performance.now() - t0.current))}
@@ -84,29 +84,29 @@ export default function EvidenceDrawer({ sourceId, factId, onClose, returnFocus 
                   </div>
                 </div>
               ) : <p className="text-ink-2">The original file is not stored.</p>}
-              {fact && boxes.length === 0 && <p className="mt-2 rounded bg-amber-soft p-2 text-[14px] text-amber" data-testid="page-level">Page-level evidence — needs source check: no validated text position for this reading.</p>}
-              {fact && boxes.length > 0 && <p className="mt-2 text-[13px] text-ink-2" data-testid="ocr-highlight">{fact.anchor?.precision === 'word' ? 'Word-level highlight: OCR word positions for this value.' : 'Line-level highlight: the OCR text containing this value (its exact word position could not be isolated).'}</p>}
+              {fact && boxes.length === 0 && <p className="mt-3 rounded-xl bg-amber-soft p-3 text-[13.5px] font-medium text-amber ring-1 ring-amber/20" data-testid="page-level">Page-level evidence — needs source check: no validated text position for this reading.</p>}
+              {fact && boxes.length > 0 && <p className="mt-2.5 text-[13px] text-ink-2" data-testid="ocr-highlight">{fact.anchor?.precision === 'word' ? 'Word-level highlight: OCR word positions for this value.' : 'Line-level highlight: the OCR text containing this value (its exact word position could not be isolated).'}</p>}
               {ev.source.provider_info && <ProviderNote info={ev.source.provider_info} />}
-              {ev.source.status === 'failed' && <p className="mt-3 rounded bg-amber-soft p-3 text-amber">Not processed: {ev.source.error}</p>}
+              {ev.source.status === 'failed' && <p className="mt-3 rounded-xl bg-amber-soft p-3 text-[14px] text-amber">Not processed: {ev.source.error}</p>}
             </>
           )}
           {ev && ev.source.kind !== 'page' && (
-            <div className="space-y-3">
-              <div className="rounded border border-line p-3">
+            <div className="space-y-3.5">
+              <div className="rounded-xl border border-teal/30 bg-teal-soft/25 p-4">
                 {ev.source.kind === 'clip' && ev.source.file_url && (
-                  <audio controls preload="metadata" src={ev.source.file_url} className="mb-2 w-full" data-testid="clip-audio" onPlay={(e) => document.querySelectorAll('audio').forEach((a) => { if (a !== e.currentTarget) a.pause(); })} />
+                  <audio controls preload="metadata" src={ev.source.file_url} className="mb-3 w-full" data-testid="clip-audio" onPlay={(e) => document.querySelectorAll('audio').forEach((a) => { if (a !== e.currentTarget) a.pause(); })} />
                 )}
-                <div className="mb-1 text-[13px] font-medium text-ink-2">{ev.source.kind === 'typed' ? 'Typed by the patient (verbatim)' : 'Transcript (original language, local Whisper)'}</div>
-                <p className="deva text-[18px] leading-relaxed" lang="hi">{ev.source.typed_text ?? ev.source.transcript_hi ?? (ev.source.kind === 'clip' ? 'Transcript unavailable' : '')}</p>
-                {ev.source.transcript_en && <p className="mt-2 text-[15px] text-ink-2">{ev.source.transcript_en} <span className="text-[12px]">({ev.source.translation_by === 'sarvam' ? 'Sarvam translation' : ev.source.translation_by === 'whisper' ? 'Whisper translation (local), may be inexact' : 'AI translation'})</span></p>}
+                <div className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-teal">{ev.source.kind === 'typed' ? 'Typed by the patient (verbatim)' : 'Current recording transcript (local Whisper)'}</div>
+                <p className="deva text-[17.5px] font-medium leading-relaxed text-ink" lang="hi">{ev.source.typed_text ?? ev.source.transcript_hi ?? (ev.source.kind === 'clip' ? 'Transcript unavailable' : '')}</p>
+                {ev.source.transcript_en && <p className="mt-2 border-t border-line/60 pt-2 text-[14.5px] leading-relaxed text-ink-2">{ev.source.transcript_en} <span className="text-[12px]">({ev.source.translation_by === 'sarvam' ? 'Sarvam translation' : ev.source.translation_by === 'whisper' ? 'Whisper translation (local), may be inexact' : 'AI translation'})</span></p>}
               </div>
               {ev.history.length > 0 && (
-                <div className="rounded border border-line p-3">
-                  <div className="mb-1 text-[13px] font-medium text-ink-2">Earlier version{ev.history.length > 1 ? 's' : ''} (kept for the record)</div>
+                <div className="rounded-xl border border-line bg-page/60 p-4">
+                  <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Earlier version{ev.history.length > 1 ? 's' : ''} (preserved, never overwritten)</div>
                   {ev.history.map((h) => (
-                    <div key={h.id} className="mb-2">
-                      <p className="deva text-[15px] text-ink-2 line-through decoration-ink-2/40" lang="hi">{h.typed_text ?? h.transcript_hi ?? (h.kind === 'clip' ? 'Transcript unavailable' : '')} <span className="no-underline">[{h.label} · {timeHM(h.created_at)}]</span></p>
-                      {h.kind === 'clip' && <audio controls preload="none" src={`/api/sources/${h.id}/file`} className="mt-1 w-full" data-testid="history-audio" />}
+                    <div key={h.id} className="mb-2.5 last:mb-0">
+                      <p className="deva text-[14.5px] text-ink-2 line-through decoration-ink-2/50" lang="hi">{h.typed_text ?? h.transcript_hi ?? (h.kind === 'clip' ? 'Transcript unavailable' : '')} <span className="no-underline font-mono text-[12px]">[{h.label} · {timeHM(h.created_at)}]</span></p>
+                      {h.kind === 'clip' && <audio controls preload="none" src={`/api/sources/${h.id}/file`} className="mt-1.5 w-full" data-testid="history-audio" />}
                     </div>
                   ))}
                 </div>
@@ -114,13 +114,13 @@ export default function EvidenceDrawer({ sourceId, factId, onClose, returnFocus 
             </div>
           )}
           {ev && fact && (
-            <div className="mt-4 rounded border border-line p-3" data-testid="evidence-fact">
-              <div className="text-[13px] font-medium text-ink-2">Interpreted field · {fact.kind.replace(/_/g, ' ')}</div>
-              <div className="text-[18px] font-semibold">{fact.value}</div>
-              {fact.quote && <div className="mt-1 text-[14px]">Quote on source: <q className="deva">{fact.quote}</q></div>}
-              <div className="mt-1 flex flex-wrap gap-2"><CheckTag c={fact.check_state} /></div>
-              {fact.reasons?.length > 0 && <ul className="mt-1 list-disc pl-5 text-[14px] text-amber">{fact.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
-              <div className="mt-1 text-[12px] text-ink-2">Recorded by {fact.created_by} at {timeHM(fact.created_at)}</div>
+            <div className="mt-4 rounded-xl border border-line bg-page/40 p-4" data-testid="evidence-fact">
+              <div className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Interpreted field · {fact.kind.replace(/_/g, ' ')}</div>
+              <div className="mt-1 text-[18px] font-bold text-ink">{fact.value}</div>
+              {fact.quote && <div className="mt-1.5 text-[14px] text-ink-2">Quote on source: <q className="deva text-ink">{fact.quote}</q></div>}
+              <div className="mt-2 flex flex-wrap gap-2"><CheckTag c={fact.check_state} /></div>
+              {fact.reasons?.length > 0 && <ul className="mt-2 list-disc pl-5 text-[13.5px] text-amber">{fact.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+              <div className="mt-2 text-[12px] text-ink-2">Recorded by {fact.created_by} at {timeHM(fact.created_at)}</div>
             </div>
           )}
           {ev && ev.facts.length > 0 && (

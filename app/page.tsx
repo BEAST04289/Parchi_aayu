@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import Launchpad from "@/components/Launchpad";
 
 export default function Home() {
-  redirect("/staff");
+  return <Launchpad />;
 }

@@ -1,140 +1,153 @@
-# Parchi: The Two-Minute Doctor (6SYNC7 · AAYU-TARV · T01)
+# Parchi Voice (`प`) — Voice-First Patient Intake for Indian OPDs
 
-Parchi turns a patient's own words (Hindi-first kiosk) and their scattered prescriptions and lab reports into a **source-linked, dated, one-screen clinician brief**. Every value on the brief opens the original page it came from. Synthetic hackathon prototype, not a clinical deployment.
+> **Scaler × WisprFlow · Build for Bharat (Round 2)**
+> **Theme:** Healthcare Access · **Extension of Round 1:** Parchi · **Builder:** Shaurya Upadhyay (Solo)
 
-## Live demo (no login)
+**Parchi turns a patient’s spoken Hindi, Hinglish, or English into a structured, 60-second, source-linked clinician brief—preserving original voice recordings, every transcript correction, and explicit clinical uncertainty.**
 
-**https://cheaper-tray-berlin-ethnic.trycloudflare.com/demo** (temporary Cloudflare Quick Tunnel to the team laptop; works while the laptop and tunnel are running.)
-
-What a judge can do there, read-only:
-- See Ramesh, 52 (fictional): an **Attention** strip (penicillin allergy recorded; amoxicillin, a penicillin, prescribed 10 Sep), reason for visit in the patient's own Hindi words, a medicine table with a documented strength change (Metoprolol 25 mg → 50 mg), labs against the report's own range, a dated history and the open questions.
-- See **all six uploaded papers** as thumbnails and click any page or any `[pN]` chip to open the original page with the reading and its quote.
-- See the **"Needs source check"** queue: every reading not yet checked against its source stays visible, in amber.
-
-Honest labelling: the demo patient's pages are **replayed from hand-authored fixture readings (FIXTURE REPLAY)**, not live AI output; the page says so. The demo cookie is server-signed and scoped to that one encounter: it cannot read other encounters, list encounters, or perform any staff action (401). Staff routes (`/staff`) still require the passcode.
-
-## How it works
-- **Kiosk** `/k/[token]`: one question at a time, typed or spoken answers with read-back, photos of papers compressed on the device, a help button that raises a staff alert.
-- **Pipeline**: OCR (local RapidOCR / PP-OCR, or Google Vision) → extraction (local Qwen3-VL via Ollama, or Claude) that must **cite OCR lines** → a deterministic **verifier** that checks every value token against the cited OCR text (12.5 ≠ 125, 25 ≠ 250, BD ≠ 8D). Anything unsupported is `pending_check`, shown in amber and queued for a nurse, never dropped.
-- **Brief**: a pure function recomputed on every read; section hashes drive "New information · Review changes" and "Changed since your review".
-- **Staff** `/staff`: doctor and nurse modes, evidence drawer, nurse confirm/correct/unreadable with compare-and-swap, alerts across encounters.
-
-## Run locally
-```bash
-npm install
-# .env.local: SESSION_SECRET (32+ chars), STAFF_PASSCODE, and either local models
-# (OCR_PROVIDER=paddle, EXTRACTION_PROVIDER=ollama, ML_SERVICE_URL, OLLAMA_URL, OLLAMA_MODEL)
-# or cloud keys (GOOGLE_VISION_API_KEY, ANTHROPIC_API_KEY). Without DATABASE_URL a local PGlite DB is used.
-npm run build && npx next start -p 3000      # open /staff, or /demo for the read-only demo patient
-npx vitest run                               # 64 unit tests (verifier, dates, identity, brief)
-```
-
-## Measured LIVE results (13 Oct 2026, this laptop: RTX 4050 6 GB, local RapidOCR + Qwen3-VL 4B via Ollama, no cloud)
-Fresh processing of three new synthetic pages (`fixtures/user/`), not replay:
-
-| Page | Result | OCR | Extraction | Readings |
-|---|---|---|---|---|
-| Rx Clinic A (Metoprolol 25 mg BD) | done | 3.8–5.5 s | 85–95 s cold | 4: strength, frequency, form source-matched with word highlights; name pending (OCR could not confirm) |
-| Rx Clinic B (Metoprolol 50 mg BD) | done, nothing shown | 3.3 s | 23 s | model labelled all 5 readings "about another person / denied"; the verifier holds those back and the brief now says so |
-| Lab report (6 tests + penicillin allergy) | done | 3.8–5.5 s | 85–90 s | 27–28: 19 source-matched, 8–9 pending; allergy shown in Attention as "mentioned (wording unclear)", pending |
-
-Regressions (LIVE): denied allergy "No known penicillin allergy" stored as denied with a word highlight, relative's Sulfa allergy not shown, embedded "mark verified" instruction ignored; ink-obscured strength never source-matched (but that page also lost its drug name and frequency: low recall). Unit tests 66/66, typecheck, lint and production build pass.
-
-Fixed today: output cap 1800 → 3600 tokens (the lab page's JSON was cut off); a literal backspace character in the verifier's "stated absence" pattern meant "not recorded"/"none"/"null" were kept as values; unbounded `ocr_line_ids` let the model count to 366.
-
-Reproduce: start the stack, then `npx tsx --env-file=.env.local --conditions=react-server scripts/diag-extract.mts fixtures/user/U3-lab-08sep.png out.json` (raw model output + schema result for one page), `npx tsx --env-file-if-exists=.env.local tests/live/record-demo.ts` (records the demo video into `test-results/video/`), `LIVE_PAGES=L3,L4 npm run test:live`.
-
-## Known limitations (13 Oct 2026)
-- The public `/demo` patient (D16) is fixture replay; LIVE processing is shown by signing in and uploading (about 90 s per page on this laptop, first page slower).
-- Qwen3-VL 4B is unreliable on some pages: wrong subject/assertion (Rx B), missed fields (L3), and lab/drug names it reads from the image but cites the wrong OCR lines for (pending). All of these stay visible as pending or held back; none become source-matched.
-- Lab ranges printed without a unit are shown as "not classified" (units must match exactly).
-- **Voice answers (kiosk):** Record/Stop up to 25 s, listen, send; local Whisper (faster-whisper small, CPU) transcript shown for the patient to confirm, edit or re-record; the doctor sees it tagged "transcript of recording" with the original audio. Tested 8/8 through the public HTTPS link with a synthetic **English** clip on a fake microphone (13-23 s from send to transcript). **Hindi accuracy has not been measured** and needs a real speaker; Whisper misheard "25 milligram" as "25 ml" in one run, which is why the patient confirms.
-- Not run: Supabase Postgres, Vercel, Sarvam, a real Hindi voice recording, a physical phone.
+> [!NOTE]
+> Synthetic hackathon prototype, not a validated clinical product or medical device. Starts cleanly with **zero secret keys** via Docker Compose. Never commit real patient identifiers or real API keys.
 
 ---
 
-> **Build-day note:** `PLAN.md` overrides this file wherever they conflict (simplified architecture, 6 tables, polling, no pairing codes/RLS/snapshot tables/PDF). Use `prompts/00-scaffold.md` then `prompts/A|B|C-*.md`; the old numbered prompts are in `prompts/superseded/`.
+## Quick Judge Access (Docker Compose — Zero Secret Keys)
 
-# Parchi: Round 2 build kit
+```bash
+git clone https://github.com/BEAST04289/Parchi_aayu.git
+cd Parchi_aayu
 
-**6SYNC7 · AAYU-TARV · T01: The Two-Minute Doctor**
-
-Build one convincing encounter from patient intake to a source-linked doctor brief. The product promise is a brief a doctor can read in 60 seconds. That is a design and evaluation target, not a measured result or a promise about AI processing time.
-
-This kit translates your submitted eight-slide deck into an implementation plan. It contains specifications, Claude Code prompts, TypeScript contracts, synthetic documents and visual references. **It is a build handoff, not an implemented application.** No live AI calls, clinical accuracy tests or two-device tests have been performed by this kit.
-
-## Start here
-
-1. Extract this folder into your project. If you already have code, preserve it. Keep `CLAUDE.md` at the repository root and merge any existing instructions rather than overwriting them.
-2. Open `docs/Parchi_UI_Reference.pdf`. It specifies the patient screen, doctor brief and the nurse/evidence drawer within the staff screen.
-3. Start Claude Code in the project. Run `/model` and select Opus 5.5, then `/effort xhigh`. Confirm the selected model and effort in the session header.
-4. Paste the prompt below. Work through `prompts/01` to `prompts/08` in order. Each has an observable completion gate. Move on when the gate passes.
-5. Before changing models or starting another session, have Claude update `docs/HANDOFF.md`. The repository must hold the current decisions, blockers and test results.
-
-### First prompt to paste
-
-```text
-We are building Parchi for Aayu T01, The Two-Minute Doctor. This repository contains the Round 2 handoff kit. Read CLAUDE.md, README.md, docs/PRODUCT.md, docs/ARCHITECTURE.md, docs/UI_SPEC.md and prompts/01-foundation.md. Inspect existing code before modifying anything.
-
-Implement milestone 1 only: the shared encounter, patient text intake, staff brief and source drawer, persisted across two browser contexts. Use labelled synthetic fixtures to establish this first vertical slice. Preserve the two-screen design and all evidence/uncertainty rules. Do not build a landing page, generic chatbot, diagnosis engine or unrelated modules.
-
-Spend at most one concise planning pass on the architecture. Then implement, run the app, test the milestone end to end and fix observed failures. Use the installed/current SDK documentation where required. Never invent successful API responses or hide fixture mode. Keep secrets server-side. Finish by updating docs/HANDOFF.md with files changed, commands actually run, evidence of results, remaining blockers and the next milestone. If a credential is missing, finish the independent work and identify the exact missing integration.
+# Starts cleanly with no .env file and no paid API keys
+docker compose up --build
 ```
 
-## Model and effort choices
+Then open **http://localhost:3000** in Chrome *(or pass `PORT=3010 docker compose up --build` if port `3000` is already bound locally)*:
 
-These are task allocations, not benchmark claims. More effort does not repair a vague specification or replace testing.
+| Screen | URL | Purpose |
+|---|---|---|
+| **Voice Launchpad** | `http://localhost:3000` | Start an instant intake in **हिंदी**, **Hinglish**, or **English** |
+| **Clinician & Nurse Workspace** | `http://localhost:3000/staff` | Sign in with passcode **`parchi-demo`** · view live briefs, replay voice clips, open **Evidence Drawer**, check urgent alerts, or toggle **Show patient kiosk side-by-side** |
+| **Read-Only Patient Brief** | `http://localhost:3000/demo` | Inspect the seeded 6-page `Ramesh, 52` cross-clinic allergy & strength-change brief |
+| **Health Telemetry** | `http://localhost:3000/api/health` | Verifies PGlite DB (`ok: true`) + local Python `faster-whisper` (`speech_ready: true`) |
 
-| Work | Recommended choice |
-| --- | --- |
-| First architecture pass, evidence schema, review/version rules | Opus 5.5, xhigh |
-| UI components, forms, API adapters and ordinary implementation | Sonnet 5.5, high |
-| A complicated integration or concurrency bug | Opus 5.5, xhigh |
-| A bounded bug that remains after reproducing it and inspecting logs | Opus 5.5, max, then return to the ordinary setting |
-| Final critical review against acceptance tests | Opus 5.5, xhigh |
+---
 
-Use `/model` to switch and `/effort high`, `/effort xhigh` or `/effort max` to set effort. Official Claude Code documentation currently lists these levels for both 5.5 models; account/provider restrictions can affect availability. `max` normally applies to the current session. See `docs/SOURCES.md` for the checked source. Your Claude Code model is separate from the model called by the running Parchi app.
+## Why This Exists
 
-## What the judges should see
+In busy Indian outpatient clinics (OPDs), consultations typically last only a few minutes, yet doctors spend half the visit manually collecting basic history—symptoms, duration, medicines taken, stopped doses, and allergy notes—from patients who speak fluently in Hindi or Hinglish but struggle with English digital forms.
 
-1. Ramesh speaks in Hindi and uploads papers from different clinics.
-2. An evidence gap generates a relevant follow-up, rather than a fixed questionnaire.
-3. The staff screen assembles a dated timeline, medicines, original lab values and unresolved issues.
-4. A clinician opens the original page or the patient's actual recording from a fact.
-5. The page-four allergy appears when that page arrives, with a visible change banner and a review state that becomes stale.
-6. A separate short scenario demonstrates an urgent symptom interrupt and an actual staff acknowledgement.
+- **Speaking beats typing:** Patients explain symptoms naturally via one-question-at-a-time voice prompts (`"आज आपको क्या परेशानी है?"`).
+- **Read-back before handoff:** Parchi replays what it transcribed (`"मैंने यह समझा"`) so the patient can **Confirm (`सही है`)**, **Edit (`बदलें`)**, or **Re-speak (`फिर से बोलें`)** without deleting original audio/transcript evidence.
+- **No silent AI guessing:** Saying *"white tablet"* remains **`"unidentified white tablet"`**; missing answers stay in **Open Questions** rather than turning into false clinical negatives; deterministic urgent keywords (`सीने में दर्द` / `chest pain` / breathing distress) pause intake immediately before any AI runs.
 
-The strongest interaction is **brief → source → human correction → updated brief**. A judge can see what the AI contributed and how the team handles an error.
+---
 
-## Contents
+## Core Voice-to-Brief Flow
 
-| File/folder | Purpose |
-| --- | --- |
-| `CLAUDE.md` | Short persistent instructions for the coding agent |
-| `docs/PRODUCT.md` | Scope and definition of each working feature |
-| `docs/UI_SPEC.md` | Layout, exact interactions and accessibility |
-| `docs/Parchi_UI_Reference.pdf` | Three visual implementation references |
-| `docs/ARCHITECTURE.md` | Pipeline, evidence model, routes and persistence |
-| `contracts/domain.ts` | Starting domain contracts, not a complete backend |
-| `prompts/01…08` | Build prompts in dependency order |
-| `prompts/extraction-system.md` | Runtime extraction instructions |
-| `prompts/question-selection.md` | Bounded adaptive question selection |
-| `fixtures/` | Six-page synthetic packet, PNG pages, expected values and failure cases |
-| `docs/ACCEPTANCE.md` | Functional and safety checks with measurable outcomes |
-| `docs/DEMO.md` | Stage script, reset sequence and honest fallback |
-| `docs/BUILD_PLAN.md` | Eight-hour plan for three people |
-| `docs/SOURCES.md` | Official documentation and limits of the evidence |
+1. **Voice Intake Launch & Kiosk (`/`, `/k/[token]`):**
+   - Language-mapped local `faster-whisper` (`hi` → `"hi"`, `en` → `"en"`, `hinglish` → `None` auto language pass-through) seeded dynamically via `initial_prompt` with Indian drug vocabulary and terms learned from the patient’s own edits.
+   - Corrupt repetition-loop guard (`temperature=0.0`, `beam_size=2`, `no_repeat_ngram_size=4`, bilingual fallback) keeps long recordings stable on CPU.
+2. **Adaptive Gap-Driven Follow-Ups (`lib/questions/eligible.ts`):**
+   - Deterministic rules ask at most **3 targeted follow-up questions** for missing onset duration, unidentified tablets, stopped medicines, or prescription strength changes—always allowing **"पता नहीं" (Don't know)** or **"छोड़ें" (Skip)**.
+3. **Clinician Brief & Nurse Source-Check Queue (`/staff`, `lib/brief/build.ts`):**
+   - Organizes **Attention (allergies & urgent alerts)**, **Patient's Papers**, **Reason for Visit**, **Medicines (Documented vs. Patient Reports)**, **Recent Labs**, **Dated History**, **Open Questions**, and **Citation Coverage** with optimistic row locking (`HTTP 409`) and append-only revision history.
 
-## Decisions that improve the submitted plan
+---
 
-- Keep the dated timeline and lab values visible. Medication reconciliation supports the broader pre-consultation brief.
-- A source match establishes provenance. It does not prove that negation, dose or meaning was extracted correctly.
-- Preserve uncertainty as an open issue. A field rejected as a reliable fact must not disappear without a trace.
-- Store prescribed strength, prescribed dose and what the patient says they take as separate fields. Do not infer a tablet count or release formulation.
-- A drug dictionary can propose a spelling. It cannot silently rewrite a drug name or validate a dose.
-- Shorthand does not add instructions: BD means twice daily; it does not mean after food. OD has context-dependent meanings and needs review when ambiguous.
-- Sarvam now documents phrase-level timestamps. A second speech provider is unnecessary for the initial demo. Keep whole-answer playback as the simple fallback.
-- Keep a stable brief while the doctor reads. Newly detected urgent concerns appear immediately in a separate alert strip; they never wait behind a normal update banner.
-- Do not claim that no competing tool combines these features. Demonstrate this implementation and its measured behavior.
+## Keyless Architecture
 
-Use synthetic data throughout the demo. The supplied pages are deliberately typeset fixtures, not evidence of handwriting accuracy. Add genuinely handwritten synthetic pages and evaluate them separately.
+```
+Patient Browser (Chrome / Phone)            Clinician Browser (/staff or /demo)
+  │ MediaRecorder audio (≤25s)                │ Auto-syncs every 2s (/api/encounters/:id/rev)
+  │ Optional JPEG upload (≤1600px)            │ Plays audio / zooms pages in EvidenceDrawer
+  ▼                                           ▼
+Next.js 16 App Router (Node 24 · TypeScript · Tailwind v4)
+  ├── /                       → Voice-First Launchpad & quick entry
+  ├── /k/[token]              → Patient voice kiosk (Hindi / Hinglish / English)
+  ├── /staff                  → Clinician Brief, Nurse Source-Check Queue & Urgent Alert Bar
+  ├── /demo                   → Read-only synthetic encounter (Ramesh, 52)
+  └── /api/*                  → Token-scoped intake routes, signed staff auth, rule extraction
+        │
+        ├──► Python ML Sidecar (services/ml/server.py · :8765)
+        │      ├── /transcribe → faster-whisper (small, CPU int8, pre-baked offline weights)
+        │      └── /ocr        → RapidOCR PP-OCR (ONNX Runtime) for optional Rx cross-check
+        │
+        ├──► Database (lib/db.ts · 8-table append-only schema)
+        │      └── Embedded PGlite (.data/pglite) by default · Postgres via DATABASE_URL
+        │
+        └──► Optional Upgrade Adapters (never required to boot)
+               └── Ollama (qwen3-vl:4b-instruct) · Gemini · Anthropic · Sarvam AI
+```
+
+---
+
+## Local Development (Without Docker)
+
+Prerequisites: **Node.js 20+ (24 recommended)** and **Python 3.10+**.
+
+```bash
+npm install
+cp .env.example .env.local   # Optional: local defaults boot cleanly without cloud API keys
+
+# Optional local Python ML service for faster-whisper + RapidOCR
+python -m venv services/ml/.venv
+services/ml/.venv/Scripts/python.exe -m pip install -r services/ml/requirements.txt
+
+# Unit tests & Next.js production server
+npx vitest run
+npm run build && npx next start -p 3000
+```
+
+> **Windows OneDrive note:** On Windows folders managed by OneDrive, symlink/junction creation inside Turbopack may require elevated permissions (`Access is denied`). Running via `docker compose up --build` executes inside Linux cleanly without host OS junction issues.
+
+---
+
+## Environment Variables (`.env.example`)
+
+All environment variables are optional for booting and demonstrating the core voice flow with Docker Compose (`.env.example` contains placeholders only—never commit secrets).
+
+| Variable | Default / Fallback if Unset | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Embedded local **PGlite** in `.data/pglite` | External Postgres connection string (required only on serverless targets such as Vercel) |
+| `SESSION_SECRET` / `STAFF_PASSCODE` | Demo passcode (`parchi-demo`) + local signing secret in Docker | Staff workspace authentication |
+| `ML_SERVICE_URL` / `ML_SERVICE_TOKEN` | Wired automatically between containers in `docker-compose.yml` | Web-to-ML sidecar connection (`:8765`) |
+| `WHISPER_MODEL` / `WHISPER_COMPUTE` | `small` / `int8` | `faster-whisper` CPU model & quantization |
+| `OLLAMA_URL` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` / `SARVAM_API_KEY` | Explicit `"not configured"` badge + keyless rule-based extraction fallback | Optional LLM / Indian STT enhancements |
+
+---
+
+## Dependencies, Costs & Failure Mitigations
+
+| Dependency | Role | Cost | Risk | Built-In Mitigation |
+|---|---|---|---|---|
+| **faster-whisper** (local CPU) | Speech-to-text (`hi`, `en`, `None`) | \$0 (OSS) | CPU latency (6–23 s by clip length) & Hinglish phonetic spelling | Pre-baked weights, `initial_prompt` dictionary biasing, repeat-loop guard, patient read-back/edit |
+| **RapidOCR / ONNX** | Optional paper Rx/lab OCR | \$0 (OSS) | Handwriting errors | Token-level verifier routes unverified items to Nurse Queue |
+| **PGlite / Postgres** | Encounters, audio blobs, revisions | \$0 (OSS) | Local single-volume storage | Persists on Docker named volume; switchable via `DATABASE_URL` |
+| **Ollama / Cloud AI** *(optional)* | Multimodal extraction / cloud TTS | Optional | Billing / quotas / unreachable host | Never required to boot; deterministic rule extraction keeps intake live |
+
+---
+
+## Verified Status & Honest Limitations (28 Nov 2026)
+
+> Every figure below reflects verified execution in this repository (full command logs in [`docs/HANDOFF.md`](docs/HANDOFF.md)).
+
+- **Lint & Typecheck:** `npm run lint` (`0` errors) and `npm run typecheck` (`next typegen && tsc --noEmit`) pass cleanly on `next@16.4.6`.
+- **Security Audit:** `npm audit` and `npm audit --omit=dev` both report **`0` vulnerabilities**.
+- **Unit Tests (`npx vitest run`):** **`78/78` passing** across 4 test files (`lines.test.ts`, `verify.test.ts`, `brief.test.ts`, `speech-round2.test.ts`).
+- **Playwright E2E Browser Gate (`tests/e2e/gate.ts` in Edge):** **`22/22` passing (`0` failed)** across desktop (`1366×768`), tablet (`768×1024`), and mobile (`390×844`) with **`0` horizontal overflow**.
+- **Docker Compose (`docker compose up --build -d`):** Keyless startup verified (`ml` + `web` both `(healthy)`), `/api/health` returns `speech_ready: true` and `asr_loaded: true`, PGlite audio & encounters persist across restarts, and `hi` / `hinglish` `D24` audio benchmarks (`22.47 s` / `23.16 s`) trigger urgent alerts cleanly.
+- **Honest Limitations:**
+  - Engineering prototype only—not clinically validated and not a medical device.
+  - Automated speech tests used neural TTS / pre-recorded browser capture clips; **real human physical-microphone benchmarks** across diverse Hindi/Hinglish speakers remain an open QA item before clinical piloting.
+  - Note on optional Vercel deployment: Pure serverless Vercel requires external Postgres (`DATABASE_URL`) and a separately hosted Python ML sidecar (`ML_SERVICE_URL`), whereas Docker Compose runs the complete unified stack with zero keys.
+
+---
+
+## Submission Artifacts & Documentation
+
+- **Pitch Deck (PDF):** [`docs/Parchi_Voice_Pitch_Deck.pdf`](docs/Parchi_Voice_Pitch_Deck.pdf) (10 slides, selectable text, 3.29 MB)
+- **Pitch Deck Source:** [`docs/PITCH_DECK.md`](docs/PITCH_DECK.md)
+- **3-Min Demo Script:** [`docs/DEMO.md`](docs/DEMO.md)
+- **Engineering Handoff Log:** [`docs/HANDOFF.md`](docs/HANDOFF.md)
+- **Architecture & Schema:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Acceptance Matrix:** [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)
+- **Round 2 Master Plan & Verdict:** [`PLAN.md`](PLAN.md) · [`docs/SCALER_VERDICT.md`](docs/SCALER_VERDICT.md) · [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md)

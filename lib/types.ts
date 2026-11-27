@@ -13,7 +13,7 @@ export type CheckState = 'source_matched' | 'pending_check' | 'nurse_confirmed' 
 export type EvidenceKind = 'box' | 'page' | 'clip' | 'text';
 export type SectionKey = 'attention' | 'reason' | 'medicines' | 'labs' | 'timeline' | 'open';
 export const SECTION_KEYS: SectionKey[] = ['attention', 'reason', 'medicines', 'labs', 'timeline', 'open'];
-export type CandidateId = 'onset_missing' | 'medicine_old_or_new' | 'medicine_unknown' | 'page_identity' | 'patient_concern';
+export type CandidateId = 'onset_missing' | 'medicine_old_or_new' | 'medicine_unknown' | 'stopped_medicine_details' | 'page_identity' | 'patient_concern';
 export type StaffRole = 'nurse' | 'doctor';
 
 export interface DocDate { raw: string | null; iso: string | null; precision: 'day' | 'month' | 'year' | 'unknown'; assumed_dmy?: boolean }
@@ -30,7 +30,7 @@ export interface ProviderInfo { ocr?: ProviderStep; extract?: ProviderStep; extr
 export interface Encounter {
   id: string; token: string; alias: string;
   patient_name: string; patient_age: number | null; patient_ref: string | null;
-  language: 'hi' | 'en'; voice_consent: boolean | null; mode: Mode;
+  language: 'hi' | 'en' | 'hinglish'; voice_consent: boolean | null; mode: Mode;
   status: 'intake' | 'paused_urgent' | 'ready';
   intake_started_at: string | null; intake_completed_at: string | null; created_at: string;
 }
@@ -48,7 +48,7 @@ export interface Source {
   question_id: string | null;
   /** The patient's typed words, verbatim (kind 'typed'). */
   typed_text: string | null;
-  transcript_hi: string | null; transcript_en: string | null; translation_by: 'sarvam' | 'claude' | 'whisper' | null;
+  transcript_hi: string | null; transcript_en: string | null; translation_by: 'sarvam' | 'claude' | 'whisper' | 'gemini' | null;
   duration_ms: number | null; supersedes_id: string | null; created_at: string;
 }
 
@@ -102,9 +102,11 @@ export interface FieldRef {
 }
 
 export interface BriefLine {
-  id: string; text: string; text_hi?: string; text_en_by?: 'sarvam' | 'claude' | 'whisper' | null;
+  id: string; text: string; text_hi?: string; text_en_by?: 'sarvam' | 'claude' | 'whisper' | 'gemini' | null;
   /** For a follow-up answer: the question it answers (English), so the answer is read in context. */
   asked?: string;
+  /** When a patient corrected/re-recorded an answer, carries the immediately superseded version for visibility. */
+  corrected_from?: { label: string; text: string; kind: 'clip' | 'typed' };
   refs: SourceRef[]; fields?: FieldRef[];
   /** 'verbatim' = the patient's own words shown as entered, not an interpretation. */
   check: CheckState | 'mixed' | 'verbatim';

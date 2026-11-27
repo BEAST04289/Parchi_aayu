@@ -1,0 +1,14 @@
+node_modules
+.next
+.next-live
+.next-test
+.next-v3
+.data
+.git
+.env
+.env.local
+.env.*.local
+test-results
+services/ml/.venv
+parchi-round2
+*.log

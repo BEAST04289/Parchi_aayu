@@ -8,17 +8,28 @@ import type { Encounter, StaffRole } from './types';
 /**
  * Staff session: an HMAC-SHA256 signed cookie {name, role, exp}. A tampered, unsigned or expired
  * cookie is rejected. Demo roles: anyone with STAFF_PASSCODE may pick nurse or doctor at login.
- * That is a demo convenience, not production access control.
+ * Keyless startup: when SESSION_SECRET or STAFF_PASSCODE is unset (and not on Vercel), falls back
+ * to documented local-demo defaults so `docker compose up` works with zero .env configuration.
  */
 export const SESSION_COOKIE = 'parchi_staff';
 const SESSION_HOURS = 12;
+const LOCAL_DEMO_SECRET = 'parchi-local-demo-session-secret-not-for-production-32ch';
+export const LOCAL_DEMO_PASSCODE = 'parchi-demo';
 
 export interface StaffSession { name: string; role: StaffRole; exp: number }
 
+export function isUsingDemoPasscodeDefault(): boolean {
+  if (process.env.STAFF_PASSCODE || process.env.VERCEL) return false;
+  return process.env.PARCHI_DEMO_MODE === '1' || process.env.NODE_ENV !== 'production';
+}
+
 function secret(): Buffer {
   const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) throw new HttpError(503, 'Server is missing SESSION_SECRET (32+ characters). Staff login is disabled.');
-  return Buffer.from(s, 'utf8');
+  if (s && s.length >= 32) return Buffer.from(s, 'utf8');
+  if (!process.env.VERCEL && !s && (process.env.PARCHI_DEMO_MODE === '1' || process.env.NODE_ENV !== 'production')) {
+    return Buffer.from(LOCAL_DEMO_SECRET, 'utf8');
+  }
+  throw new HttpError(503, 'Server is missing SESSION_SECRET (32+ characters). Staff login is disabled.');
 }
 
 function sign(payloadB64: string): string {
@@ -54,7 +65,7 @@ export function newSession(name: string, role: StaffRole): StaffSession {
 }
 
 export function checkPasscode(given: string): boolean {
-  const expected = process.env.STAFF_PASSCODE;
+  const expected = process.env.STAFF_PASSCODE || (isUsingDemoPasscodeDefault() ? LOCAL_DEMO_PASSCODE : '');
   if (!expected) throw new HttpError(503, 'Server is missing STAFF_PASSCODE. Staff login is disabled.');
   const a = Buffer.from(given ?? '', 'utf8');
   const b = Buffer.from(expected, 'utf8');

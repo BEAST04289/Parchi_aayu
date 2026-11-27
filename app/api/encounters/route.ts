@@ -1,11 +1,13 @@
 import { requireStaff, staffActor } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { addEvent, createEncounter, listEncounters } from '@/lib/repo';
+import { ensureVoiceShowcaseEncounter } from '@/lib/seed-demo';
 import { HttpError, json, readJson, route } from '@/lib/http';
 import { kioskLink } from '@/lib/kiosk-link';
 
 export const GET = route(async () => {
   await requireStaff();
+  await ensureVoiceShowcaseEncounter().catch(() => {});
   const rows = await listEncounters();
   return json({ encounters: rows.map(({ token: _t, ...e }) => e) });
 });

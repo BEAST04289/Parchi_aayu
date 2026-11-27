@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
-/* Parchi tokens (docs/UI_SPEC.md). Light, calm clinic surfaces; no gradients. */
+/* Parchi tokens (docs/UI_SPEC.md). Light, calm clinical precision surfaces; no neon glow. */
 @theme {
-  --color-page: #F6F7F4;
+  --color-page: #F5F7F6;
   --color-surface: #FFFFFF;
-  --color-ink: #153342;
-  --color-ink-2: #526570;
-  --color-teal: #146C67;
-  --color-teal-soft: #E8F3EF;
-  --color-line: #D9E1DF;
-  --color-amber: #80501B;
-  --color-amber-soft: #FFF3DC;
-  --color-red: #A32F35;
-  --color-red-soft: #FCECEE;
+  --color-ink: #112A36;
+  --color-ink-2: #4D626E;
+  --color-teal: #0F6E66;
+  --color-teal-soft: #E6F4F1;
+  --color-line: #DCE4E2;
+  --color-amber: #8A5314;
+  --color-amber-soft: #FEF4E2;
+  --color-red: #A82C34;
+  --color-red-soft: #FDECEF;
   --font-sans: var(--font-inter), var(--font-deva), system-ui, sans-serif;
   --radius-staff: 10px;
   --radius-patient: 12px;
-  --shadow-card: 0 1px 2px rgb(21 51 66 / 0.05), 0 8px 24px -14px rgb(21 51 66 / 0.22);
-  --shadow-lift: 0 2px 6px rgb(21 51 66 / 0.08), 0 16px 32px -14px rgb(21 51 66 / 0.32);
+  --shadow-card: 0 1px 2px rgb(17 42 54 / 0.04), 0 6px 20px -12px rgb(17 42 54 / 0.16);
+  --shadow-lift: 0 4px 10px rgb(17 42 54 / 0.06), 0 18px 36px -14px rgb(17 42 54 / 0.22);
 }
 
 html { color-scheme: light; }
@@ -28,7 +28,7 @@ body {
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "cv11", "ss01";
 }
-button, a, [role="tab"] { transition: background-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease, border-color .15s ease; }
+button, a, [role="tab"], input, textarea { transition: background-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease, border-color .15s ease; }
 ::selection { background: var(--color-teal-soft); }
 .deva { font-family: var(--font-deva), var(--font-inter), system-ui, sans-serif; }
 

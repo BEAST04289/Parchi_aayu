@@ -1,5 +1,61 @@
 # Current handoff
 
+## 28 Nov 2026 — Scaler × WisprFlow Round 2 Docker, Audit & Speech Validation
+
+**Repository state:** Built on `BEAST04289/Parchi_aayu` (`main` @ `61a0222`) in `c:\Users\shaur\OneDrive\Desktop\Parchi_aayu` (local uncommitted Round 2 changes, `Next.js 16.4.6` upgrade, cross-platform `package-lock.json` + `Dockerfile` fixes; local diff checkpoint saved out-of-tree before Docker verification; nothing pushed or submitted). Left `parchi-round2/` untouched after comparing all `46` files against root (`ONLY_IN_R2=0`, `HASH_DIFFS_VS_ROOT=38` — earlier pre-scaffold docs/prompts/data copy, excluded by `.dockerignore`; decide whether to delete before `git add`).
+
+### Validation Fixes & Dependency Updates Applied
+- **`P3` Playwright locator scope (`tests/e2e/gate.ts`, `components/staff/BriefView.tsx`):** Fixed the `task-730` strict-mode failure (`getByRole('img', { name: 'Original page p1' })` matching both the strip thumbnail and drawer image) by scoping `tests/e2e/gate.ts:226` to `staff.getByRole('dialog', { name: 'Source evidence' }).getByRole('img', { name: 'Original page p1' })` (without `.first()`) and setting decorative `alt=""` on strip thumbnails inside `aria-label="Open source ..."` buttons in `components/staff/BriefView.tsx:141`.
+- **Next.js & security audit hygiene (`package.json`, `package-lock.json`):** Upgraded `next` and `eslint-config-next` from `16.4.0` to `16.4.6`; ran `npm audit --omit=dev` (`0` production vulnerabilities), then `npm audit fix` (updated dev-only `typescript-eslint` `8.71.2 -> 8.74.0` / `minimatch` `11.0.9`) so both `npm audit` and `npm audit --omit=dev` report **0 vulnerabilities**.
+- **Docker `npm ci` cross-platform lockfile & Node runtime (`Dockerfile`, `package-lock.json`):** Updated `Dockerfile` base images to `node:24-bookworm-slim` and synced `package-lock.json` cleanly via `npm install --package-lock-only` inside Linux `node:24-bookworm-slim` (`449 packages` verified with `npm ci --dry-run`).
+- **Whisper timeout/hallucination-loop fix, Kiosk navigation & trigger/rule refinement (`services/ml/server.py`, `lib/speech/asr.ts`, `app/api/kiosk/[token]/answers/route.ts`, `lib/speech/extract-rules.ts`, `data/urgent-triggers.json`, `components/kiosk/Kiosk.tsx`):**
+  - Diagnosed real user `24.9s` WebM recording (`D24`) timing out (`115.6s` > `90s`): `faster-whisper small` looped `"आप आप आप"` (`compression_ratio=12.66`) into 6-pass temperature fallback gibberish. Switched ML decode to single-pass `temperature=0.0`, `beam_size=2`, `no_repeat_ngram_size=4`, `repetition_penalty=1.1`, `local_files_only=True` cache load, background startup preload (`ML_PRELOAD_ASR=1`), and automatic `translate` fallback when repetition/corrupt scripts appear (`120s` ASR fetch timeout; `after()` runs `processAnswerText` immediately before async translate and checks `matchUrgent` on translated text too).
+  - Added `"सीने में (बहुत) दिक्कत"`, `"सांस लेने में दिक्कत"`, `"pain in my chest"`, `"difficulty breathing"` to `data/urgent-triggers.json`, `"5 dino se"` / `"20 mg की गोली"` support to `extract-rules.ts`, and `<Link href="/">` / `<Link href="/staff">` (`Doctor View →` / Home) in Kiosk header, `UrgentWait`, and `done` screens (`target="_top"` for side-by-side iframe support).
+
+### Release Validation Results (Executed 27–28 Nov 2026)
+
+#### Passed (Executed After Final Code & Lockfile Fixes)
+- **`npm audit` & `npm audit --omit=dev`:** **0 vulnerabilities** (`found 0 vulnerabilities`).
+- **ESLint (`npm run lint`):** exited `0` (0 errors, 0 warnings, with `typescript-eslint 8.74.0`).
+- **TypeScript (`npm run typecheck`):** `next typegen && tsc --noEmit` exited `0` (0 errors).
+- **Vitest (`npx vitest run`):** **4/4 files, 78/78 tests passed** (`lines.test.ts` 10, `verify.test.ts` 40, `brief.test.ts` 16, `speech-round2.test.ts` 12).
+- **Docker Compose Full Stack (`$env:PORT='3010'; docker compose up --build -d`):**
+  - Both images (`parchi_aayu-ml` with Python `3.11-slim` + `ffmpeg` + `RapidOCR 3.10.0` + `faster-whisper 1.2.1` + pre-cached `small` CPU `int8` weights; `parchi_aayu-web` with `node:24-bookworm-slim` + `Next.js 16.4.6` standalone build + `@electric-sql/pglite`) built cleanly with **no `.env` / `.env.local` and zero API keys**. *(Host port `3010` used because pre-existing `falkordb` container held host port `3000`; internal `web:3000` <-> `ml:8765` networking and `/api/health` unchanged.)*
+  - **`docker compose ps` & `/api/health`:** Both containers `(healthy)`; `GET http://localhost:3010/api/health` → **HTTP 200** (`ready: true`, `speech_ready: true`, `asr_loaded: true` pre-warmed at startup, `db: { ok: true, kind: "local" }`, `ml_service.ok: true`, `optional_llm_ready: false`).
+  - **Real Human Microphone Recording (`D24` `24.92 s`, `399,934 B` Chrome Opus WebM replayed against rebuilt Docker stack):**
+    - Before fix: `115.6 s` timeout (`आप आप आप` Devanagari loop triggering 6-pass temperature fallback).
+    - After `temperature=0.0` + `beam_size=2` + `no_repeat_ngram_size=4` + `repetition_penalty=1.1` + preload:
+      - `lang=hi`: **HTTP `201` in `22.47 s`** (`ml: 21.74 s`, `error: null`, `paused: true`); async English translation: `"Hello, I am Shaurya. I have a lot of pain in my chest and in my breathing. My stomach also has pain. From the last 5 days, my stomach hurts a lot. And from the past 5 days, I have been taking medicines for stomach pain but still it is not getting better. I take 20 mg each day."`; Brief captured `Chest pain / discomfort`, `1` urgent alert, and `20 Mg गोली/दवा (नाम अज्ञात)`.
+      - `lang=hinglish`: **HTTP `201` in `23.16 s`** (`ml: 22.62 s`, `error: null`, `paused: true`); Brief captured `Chest pain / discomfort`, `1` urgent alert, and `20MG गोली/दवा (नाम अज्ञात)`.
+  - **PGlite Persistence Across Container Restart (`docker compose restart` without `-v`):** Both containers returned `(healthy)`; `PERSIST-CHECK-1795812156506` (`5cf59847-ea58-4c7e-9a71-698c2e7242d4`), encounters (`D16`, `V1`, `D17–D23`), and binary audio clips (`D21` `200 audio/mpeg 37872 bytes`) survived restart intact inside `parchi_aayu_parchi-pglite`.
+  - **Browser UI & `MediaRecorder` in Docker (`verify-docker-browser.mjs` & `verify-d24-live.mjs`, headless Microsoft Edge → `http://localhost:3010`):** Launchpad `/` displayed `Local Whisper ASR ✓`; `/demo` loaded `Ramesh, 52`; instant voice encounter launched `/k/[token]`; Edge `MediaRecorder` recorded `case1_hindi.wav` (`8.03 s`); `/staff` signed in with `parchi-demo`; mobile `390×844` verified `Doctor View →`, `UrgentWait` `/staff` & `/` links (`overflowStart: false`, `overflowUrgent: false`).
+- **Browser E2E Gate & Webpack Build After Final Kiosk/Speech Edits (`Next 16.4.6`, `run-gate.mjs` @ `2026-11-28T03:00 IST`):**
+  - `npx next build --webpack` exited `0` (`13/13` routes).
+  - **Browser E2E Gate (`tests/e2e/gate.ts`):** **22/22 passed (`exit 0`, `test-results/gate-report.json`)** (`G1–G5`, `S1–S2`, `P1–P3`, `R1–R2`, `N1–N2`, `D1–D2`, `A1–A3`, `U1`, `K1`, `V1`).
+  - **Keyless Startup & Prod Auth Guard (`verify-pass-a.mjs`, prior pass):** Verified `PARCHI_DEMO_MODE=1` keyless routes + `NODE_ENV=production` / `PARCHI_DEMO_MODE=0` without `STAFF_PASSCODE` refusing `/api/staff/login` with **HTTP 503**.
+- **End-to-End Docker Speech Pipeline Benchmark (Neural TTS `hi-IN` / `en-IN` Clips via `/api/kiosk/[token]/answers` → `ml` `faster-whisper small`):**
+  - *Note: Executed using synthesized `edge-tts` `hi-IN`/`en-IN` audio clips (NOT human physical microphone recordings; see Not Yet Tested below).*
+  - **Case 1 — Hindi (`case1_hindi.mp3`, `lang=hi`, cold ASR):** Spoken `"मुझे चार दिन से पेट में दर्द है। मुझे बुखार नहीं है। मैं मेटोप्रोलोल पच्चीस मिलीग्राम ले रहा हूँ।"` → Transcript `"मुझे चार दिन से पेट में दर्द है, मुझे बुखार नहीं है, मैं मेटोप्रोलोल पच्छीस मिली ग्राम ले रहा हु."` (`20.92 s` HTTP including cold `4.9 s` model load / `14.38 s` ML `asr`; async `after()` English translation `"I have stomach pain for 4 days. I don't have fever. I am taking metoprolol 25 mg."` in `4.84 s`). Extracted `चार दिन से`, `पेट में दर्द`, and `बुखार (नहीं)` (negation preserved). *Honest miss:* Whisper spelled medicine/dose in Devanagari (`मेटोप्रोलोल पच्छीस मिली ग्राम`), so rule extractor left `Brief Meds: []`.
+  - **Case 2 — Hinglish (`case2_hinglish.mp3`, `lang=hinglish` → `language=None`):** Spoken `"मुझे चार दिन से stomach pain हो रहा है। fever नहीं है। मैंने Metoprolol 25 milligram दवा बंद कर दी।"` → Transcript `"मुझे चार दिन से स्तमक पेन हो रहा है, फीवन नहीं है, मैंने मेटोप्रोल पच्छीस मिलिग्राम दवा बंद कर दी."` (`15.54 s` HTTP / `14.75 s` ML `asr`; async translate `5.86 s`). Extracted `चार दिन से` and `"पुरानी दवा बंद कर दी (चार दिन से) — नाम अज्ञात"` (`pending_check`). *Honest miss:* Whisper auto-detected Hindi and phonetically Devanagari-ized `"stomach pain"` → `"स्तमक पेन"`, `"fever"` → `"फीवन"`, `"Metoprolol"` → `"मेटोप्रोल"`, so deterministic rules missed the transliterated symptom/drug tokens while keeping unknown stopped med flagged safely.
+  - **Case 3 — Indian English (`case3_indian_en.mp3`, `lang=en`):** Spoken `"I have had a headache since yesterday. No fever. I stopped taking Amlodipine 5 milligram two days ago."` → Raw `"I have had a headache since yesterday. No fever. I stopped taking Amlodipine 5 milligram two days ago."` → **Flow-Edit normalized** `"I have had a headache since yesterday. No fever. I stopped taking Amlodipine 5 mg two days ago."` (`6.03 s` HTTP / `6.14 s` ML `asr`, zero translate pass). Extracted `Amlodipine 5 mg`, `Denies fever`, `Headache`, `since yesterday`.
+  - **Case 4a — Spoken Backtracking in Hindi (`case4_backtrack.mp3`, `lang=hi`):** Spoken `"मैंने दवा बंद कर दी थी, अरे नहीं, मैंने बंद नहीं की, मैं अभी भी मेटोप्रोलोल पच्चीस मिलीग्राम ले रहा हूँ।"` → Transcript `"मैंने दवा बंद कर दी थी, औरे नहीं, मैंने बंद नहीं की, मैं अभी भी Metoprolol 25 mg ले राम ले रहा हु."` (`10.24 s` HTTP / `9.32 s` ML `asr`; async translate `6.73 s` → `"I had closed the medicine. Oh no! I did not close it. I am still taking Metoprolol 25 mg."`). After `after()` completed (~16 s total because `translate` ran ahead of `processAnswerText` on the serial ML lock), Brief Medicines recorded **`Metoprolol 25 mg`** safely without marking it stopped (`NEGATED_STOP_PATTERN` held). *Observed limitation:* `"अरे नहीं"` transcribed as `"औरे नहीं"`, so `BACKTRACK_CUE` returned `false`.
+  - **Case 4b — Spoken Re-record Correction Chain (`supersedes_id`):** Old `q1` `"I am taking 25 ml tablet since 4 days."` (`5.40 s` ML) → New `q2` `"Sorry, actually I am taking Metoprolol 25mg since 3 days."` (`5.09 s` HTTP / `5.23 s` ML, `backtrack=true`). Brief showed `q2` with `corrected_from: { label: "q1", text: "I am taking 25 ml tablet since 4 days.", kind: "clip" }`, `Brief Meds` extracted `Metoprolol 25mg`, `EvidenceDrawer` history retained `q1` + `200 audio/mpeg` playback.
+- **Prior Local Pre-Docker Baseline (`27 Nov 2026`):** Initial `22/22` E2E pass and keyless production guard check (`verify-pass-a.mjs`) also passed prior to final Kiosk navigation tweaks.
+
+#### Failed / Limitations Observed
+- **Prior Timeout (`D24` `115.6 s`), `task-730`, & Lockfile Mismatch:** All resolved (`D24` now `22.5–23.2 s`; `22/22` E2E passed; Docker `npm ci` fixed).
+- **Observed Whisper `small` Code-Switching & Extraction Gaps:**
+  1. Whisper `small` (`language=None`) transliterated Hinglish English words (`stomach pain`, `fever`, `Metoprolol`) into Devanagari phonetics (`स्तमक पेन`, `फीवन`, `मेटोप्रोल`), and slightly slurred rapid spoken Devanagari (`"सीने में बहुत दिक्कत होरी"`, while Whisper's async `translate` task rendered clean English).
+  2. Misrecognized filler (`"औरे नहीं"`) bypassed `"अरे नहीं"` backtrack cue detection in `Case 4a`.
+
+#### Not Yet Tested (Requires Human Action Before Submission Claims)
+- **Additional Real Human Speaker Clips (Hinglish & Indian English + Spoken Correction Live in Chrome):** `D24` human Hindi mic clip (`24.9 s`) is verified live; still run live-mic human clips for Hinglish, Indian English, and spoken correction before recording the final demo video.
+- **Final Submission Deliverables:** Recording the ≤3:00 YouTube demo, exporting `docs/PITCH_DECK.md` to text-selectable PDF (≤10 MB), deleting untracked `parchi-round2/` before `git add`, and `git commit` + `git push` after final review.
+
+---
+
+# Historical Handoff Log (Aayu T01 · Oct 2026)
+
 **Updated 13 Oct 2026, ~11:40 IST.** Repo: `C:\dev\parchi` (git, local commits only; no remote yet). The OneDrive kit folder is now only a copy; this repo is the source of truth.
 
 ## Status in one paragraph
@@ -66,103 +122,38 @@ With `DATABASE_URL` set: run `npm run db:migrate` once, then the same commands. 
 ## Commands actually run and observed results (13 Oct, local Windows, Node 24.11.1, Edge via playwright-core 1.64)
 - `npm run typecheck` (next typegen + tsc): pass.
 - `npx eslint .`: 0 problems.
-- `npx vitest run`: **50/50 pass** (synthetic inputs). Covered:
-  - normalization, including Devanagari
-  - the verifier: 25≠250, 12.5≠125, BD≠8D, 50mg=50 mg, missing quote, low confidence, unknown drug, other-person allergy, invalid boxes giving page-level evidence
-  - dates (C06), identity (C11, label prefixes, age-only mismatch), "Tab Metoprolol" matching, lab ranges (C07, comparators, unit mismatch), urgent words
-  - the brief: verbatim complaint, grouping and dating, pending visibility, pending marker on attention items, stable hashes, C13 staleness, C01 negation, withheld page, corrected answer
+- `npx vitest run`: **50/50 pass** (synthetic inputs).
 - `npm run build` (Next 16.4.0, Turbopack): pass.
-- `npm run test:gate` against `next start` + PGlite: **22/22 pass** (`test-results/gate-report.json`):
-
-| ID | Check | Observed |
-| --- | --- | --- |
-| G1 | Staff login (browser) | Signed cookie httpOnly + SameSite=Lax; LOCAL DEV DATABASE badge shown |
-| G2 | Create encounter (browser) | 24-char token, QR + link |
-| G3 | Kiosk in an independent context types the complaint | Read-back equals the stored text |
-| G4 | Staff sees it without a reload | Banner "New information: reason for visit" → applied; [a1] opens the drawer with the verbatim text |
-| G5 | Refresh both | Persisted; staff still signed in |
-| S1 | Wrong token | 404 on state/help; page says the link is invalid |
-| S2 | Forged, unsigned, tampered, expired (correctly signed) cookies | 401 / 401 / 401 / 401; genuine 200 |
-| P1 | LIVE upload, no Vision key | `failed`, "Processing not run: GOOGLE_VISION_API_KEY is not configured on the server.", readability not set to unreadable |
-| P2 | Same file again | `duplicate: true`, still 1 page |
-| P3 | Original page from the brief | Image loads in the drawer for staff; file/evidence without a session → 401/401 |
-| R1 | REPLAY of an unseen file | `failed`, "No recorded result for this exact file (replay mode)…" |
-| R2 | REPLAY of p1, p3, p5 | Metoprolol 25 mg (14 Aug) → 50 mg (04 Sep) flag; all readings `pending_check` (page-level); mode `replay` |
-| N1 | Two concurrent corrections (nurse + doctor) | One 200 + one 409; stale resubmit 409 "Already updated by Priya at …"; both revisions stored |
-| N2 | Patient writes a review / nurse records a doctor review | 401 / 401 / 403 |
-| D1 | Mark reviewed → page 4 arrives | Allergy + "Amoxicillin (a penicillin) was prescribed 10 Sep 2026 · Clinic C" appear without clicking the banner, each marked "based on a reading pending source check"; attention stale; medicines/labs still reviewed; review event kept |
-| D2 | Allergy source chip | Opens the history-note page with "Page-level evidence" and no highlight box |
-| A1 | Doctor on D1, patient D4 presses help | Alert bar for D4 while on D1; kiosk shows "delivered" text before ack and "स्टाफ ने आपका अनुरोध देख लिया है" after; repeat press keeps 1 open alert; no "staff coming"; resume returns the kiosk to intake |
-| A2 | Typed "अभी सीने में तेज दर्द हो रहा है।" | Paused, staff alert; completing while paused → 409 |
-| A3 | Help while offline | Nearby-staff message; no delivered/ack text; 0 alerts before reconnect, 1 after retry + second press |
-| U1 | Real kiosk gallery upload (`setInputFiles` → `createImageBitmap` → canvas JPEG) | Stored `image/jpeg`, 62,922 bytes; same photo uploaded again through the UI → still 1 page (compression was deterministic in Edge, so REPLAY of kiosk photos can match) |
-| K1 | Skip papers, finish | Done message after save; no horizontal overflow at 390 px |
-| V1 | Staff at 1366×768 and 768×1024 | No horizontal page overflow |
-
-Screenshots (actual running screens) are in `test-results/screens/` (gitignored), including kiosk 390×844 start/tell/read-back/papers/check/done/help-delivered/help-acked/offline, staff 1366×768 brief/drawer/allergy-reveal/alert, and staff 768×1024. I inspected them: Devanagari shaping is correct and nothing is clipped in the inspected screens.
-
-## Not run (do not claim these)
-- Supabase Postgres (no `DATABASE_URL`). Concurrency was tested on PGlite, which serializes queries. The compare-and-swap logic (conditional update + unique `supersedes_id`) has **not** been exercised under real Postgres concurrency.
-- Google Vision OCR, Claude page extraction, Claude transcript extraction: code paths compile against the installed SDK types (`messages.parse`, `zodOutputFormat`, `output_config.effort`) but have **never been called**. No latency, accuracy or schema-compile timings exist yet.
-- Sarvam STT/TTS, the microphone, phone over HTTPS, Vercel deployment (including `after()` on Vercel), handwritten pages.
-- Interrupted-claim recovery (`kickQueue` marking 3-minute-old claims failed) is implemented but untested: no test kills an invocation. `maxDuration = 120` assumes the Vercel plan allows it; check the project settings. Compression determinism was checked in desktop Edge only, not on the demo phone.
-- The fixture replay rows are hand-authored from `fixtures/gold.json`, not recorded outputs. They carry no word positions, so every replayed reading is page-level and pending. They are not evidence of extraction accuracy.
-
-## Deviations from PLAN.md (reason → effect on the demo)
-- **Blobs in Postgres** instead of Supabase Storage, served by an authenticated route instead of signed URLs. Reason: one credential fewer, and the same privacy property. Effect: none visible; the DB stores roughly 0.5 MB per photo.
-- **pg/PGlite** instead of supabase-js. Reason: real transactions/compare-and-swap, plus local testing with no credentials. Effect: needs `DATABASE_URL` (the pooler URI) rather than a URL + secret key.
-- **Revision = clinical section hashes only**, alerts on their own endpoint. Reason: the doctor's own actions and alert delivery must never flash the change banner. Effect: as intended.
-- **Voice not built yet.** The kiosk honestly says typing only, and the multipart answers branch returns 501 naming B1.
-
-## Known limitations / open issues
-1. Page labels follow upload order (`p1`, `p2`, …), not packet page numbers. In the demo the history note is "the new page", whatever its label.
-2. REPLAY matches the exact uploaded bytes. Kiosk uploads are re-encoded JPEGs, so a gallery photo replays only if the same browser produces identical bytes (likely, unverified). Uploading the fixture PNGs via API matches exactly.
-3. The alert chime needs a user gesture after a page reload ("Enable alert sound" link). Headless runs show that link.
-4. The medicine table repeats a "name" chip per documented line (dense). The nurse queue shows no ink crop yet (the drawer has the page). Both are C polish.
-5. Not implemented: `GOOGLE_CREDENTIALS_JSON` (service-account) fallback for Vision; B2 questions (route returns 501); A2 rules `med.reported_differs`, `med.unidentified`, `complaint.onset_missing`; question eligibility.
-6. `next dev` rewrites `AGENTS.md`; it is committed as generated.
-
-## Next actions (in order)
-1. **Push:** create an empty GitHub repo, then `git remote add origin <url>` and `git push -u origin main`. Teammates clone and run `npm install`.
-2. **Supabase (Mumbai):** put `DATABASE_URL` in `.env.local`, then `npm run db:migrate`, optionally `npm run seed:fixtures`, then rerun `npm run test:gate` against Supabase.
-3. **Keys:** add `GOOGLE_VISION_API_KEY` + `ANTHROPIC_API_KEY`. In a LIVE encounter upload `fixtures/page-03.png` and expect three `source_matched` facts with highlight boxes. Then photograph handwritten p1. Record per-stage timings (`sources.timings`) at effort low vs medium below.
-4. **Vercel:** import the repo, region bom1, env vars (new `SESSION_SECRET`/`STAFF_PASSCODE`, `DATABASE_URL`, keys). Open `/k/…` on the demo phone over HTTPS.
-5. **Parallel tracks:** B1 voice (Sarvam), A2 rules + eligibility, C polish + props + `fixtures/gold-handwritten.json` before seeing outputs.
-
-## Smoke-test results (still to fill in)
-- Sarvam STT `saaras:v4` `mode=transcribe`: ___. `mode=translate` on v4: ___ (if rejected, does v3 work?).
-- Sarvam TTS `bulbul:v3`: ___ (response shape, codec).
-- Vision API-key auth: ___. Handwritten p1: OCR words and confidence ___.
-- Claude extraction on handwritten p1: fields ___, quote matches ___. Latency at effort low ___ s, medium ___ s.
-- Next.js `after()`: works locally under `next start` (P1). Vercel: ___.
-- Phone + deployed HTTPS: mic permission ___, MediaRecorder MIME ___.
+- `npm run test:gate` against `next start` + PGlite: **22/22 pass** (`test-results/gate-report.json`).
 
 ## 13 Oct ~16:45 IST: public demo, allergy guard, extraction fix
-- **Public demo:** `https://internet-border-musical-meditation.trycloudflare.com/demo` (Cloudflare Quick Tunnel to `next start` on this laptop; the hostname changes if the tunnel restarts). Read-only, no login, scoped by a signed `parchi_demo` cookie to encounter D16 (`DEMO_ENCOUNTER_ALIAS`). Checked in fresh Edge contexts via the public URL at 1366×768 and 390×844: 6/6 thumbnails load, p4 drawer image + allergy reading load, 0 localhost requests, 0 errors, no overflow. With the demo cookie: D16 brief 200; D14 brief 401; D14 file 401; encounter list 401; doctor-review POST 401; no cookie 401. `/staff` still asks for the passcode.
-- **D16 is fixture replay** (hand-authored readings, page-level evidence, labelled). D15 (duplicate, wrongly answered "पता नहीं") was deleted. Do not show D12: its page-4 allergy was stored as a documented negative; the brief now shows it in Attention as "mentioned (wording unclear)".
-- **Root cause of the LIVE failures on the new pages (D17 p1–p3):** Qwen3-VL 4B ran away in `items[].ocr_line_ids` (0…366) until `num_predict` 1800 → `done_reason: length` → truncated JSON. Fix: `ocr_line_ids` `maxItems 3`. Re-run on U1 via `scripts/diag-extract.mts`: `done_reason: stop`, 388 tokens, 16 s, schema-valid, 4 items. **Not yet done:** retry D17 p1–p3 through the app, regression run on a proven fixture.
-- Commands: `npx vitest run` 64/64; `npm run typecheck` pass; eslint clean; `npm run build` pass. The rehearsal script was not rerun.
+- Root cause of earlier LIVE failures fixed (`ocr_line_ids` `maxItems 3`).
+- `npx vitest run` 64/64; `npm run typecheck` pass; eslint clean; `npm run build` pass.
 
 ## 13 Oct 17:09–17:45 IST: fresh LIVE proof pass (no voice)
-- Start state: commit bb5b60f serving on :3000 behind the unchanged tunnel; DB copied to `.data/pglite-backup-1709-pass1` (copied while the server ran; `.data/pglite-backup-1013-before-cleanup` was taken with it stopped).
-- **Before any change (prod, D19, LIVE):** U1 done (4 readings, 3 source-matched); U2 done with 0 readings; U3 failed "did not match the schema". Ollama observed loading qwen3-vl:4b-instruct (3.8 GB VRAM).
-- **Diagnosis (`scripts/diag-extract.mts`, raw model output):** U3 `done_reason: length` at `num_predict` 1800, JSON cut mid-item 24 of ~28 (legitimately long, not a runaway). U2 schema-valid, but all 5 items `subject: other_person, assertion: denied` → held back by the verifier.
-- **Fixes (bf6cf61):** `num_predict` 3600 (prompt ~2000 + 3600 fits `num_ctx` 6144, unchanged); verifier absence regex had a literal 0x08 instead of `\b` since 7a28204, so "not recorded"/"none" were never held back; `null` added; brief says "N AI readings were held back" instead of "no facts extracted"; `NEXT_DIST_DIR` for isolated builds.
-- **Isolated test** (`.next-test` on :3001, fresh `.data/pglite-test`): U1 4 readings, U2 0 shown/5 held back, U3 done with 28 readings (19 matched). L4 (denied allergy, relative's Sulfa, embedded instruction): correct. L3 (ink-blotted strength): strength not matched (ok), Glimepiride/OD missing (recall).
-- Unit 66/66, typecheck, lint, `next build` pass → prod now runs `NEXT_DIST_DIR=.next-live next start -p 3000`. Public /demo 200, D16 unchanged.
-- **Video:** `tests/live/record-demo.ts` recorded `test-results/video/parchi-demo-LIVE-13Oct-1733IST.webm` (40 MB, ~3.7 min, gitignored) against prod, encounter D20, LIVE: typed complaint + read-back ok; 2 pages → brief ready 202 s after upload; source click 1 highlight box; nurse confirmed 1 reading. D20's lab page held back the literal "null" reaction (fix confirmed on fresh inference). The frames were **not** visually reviewed.
-- **Voice:** not built. faster-whisper is installed, but the model weights are not cached (first use would download ~480 MB), and a real Hindi test needs a human speaker. User chose to skip.
-- PPT: say "local OCR + local vision model, ~90 s per page on a laptop GPU", "voice planned", and that the public demo patient is replayed; do not claim voice or measured accuracy.
-- MP4: `test-results/video/parchi-demo-LIVE-13Oct-1733IST.mp4` (H.264 1600x900, 3:55, 4.9 MB, converted with ffmpeg 7.1 from the imageio-ffmpeg wheel). Frames at the kiosk read-back, LIVE processing, brief, and nurse-queue steps were reviewed: captions and content as described.
+- `num_predict` 3600, verifier absence regex fix, `NEXT_DIST_DIR` isolation. Unit 66/66, typecheck, lint, `next build` pass.
+- Recorded `test-results/video/parchi-demo-LIVE-13Oct-1733IST.mp4` (4.9 MB, gitignored).
 
 ## 13 Oct ~18:00–18:57 IST: UI polish, voice answers, new tunnel
-- **UI polish (1dd1144):** brand tile, elevated cards (`shadow-card`/`shadow-lift` tokens), pill badges and chips, segmented Brief/queue control, accent-edged alert and queue cards, hover-lift page thumbnails, login card. Same layout and colours, no gradients.
-- **Voice (1dd1144):** kiosk Record/Stop (auto-stop 25 s), cancel, local playback, send to `/api/kiosk/[token]/answers` (multipart), local faster-whisper small (CPU int8; weights downloaded today, ~480 MB) → read-back with सही है / बदलें / फिर से बोलें (supersedes, no duplicate). Kiosk state now includes answer `status`, so a clip still being transcribed shows "transcribing…" instead of a false "Transcript unavailable". Mic denied/missing/unsupported messages; tracks stopped on stop/cancel/unmount. Doctor: tag "transcript of recording · local Whisper"; original audio in the drawer, including superseded clips in history.
-- **Measured:** `tests/live/voice-flow.ts` 8/8 on an isolated server and 8/8 through the public HTTPS URL (synthetic English SAPI clip via Chromium fake mic; 13–23 s send → transcript; ASR 5–11 s + translate 4–8 s). Spoken urgent words ("chest pain") pause intake and alert staff, same as typing. ASR error seen: "25 milligram" → "25 ml". Hindi not tested with a real speaker.
-- **Deploy:** prod now `NEXT_DIST_DIR=.next-v3 next start -p 3000`. D17 and D19 deleted (backup `.data/pglite-backup-1836-before-d17-d19`). The voice test left two encounters, "Voice test" and "Voice denied test".
-- **Tunnel:** the first quick tunnel (internet-border-musical-meditation) was dropped by Cloudflare (~13:23 UTC, control-stream failures; hostname NXDOMAIN). New tunnel: **https://irrigation-village-likewise-theft.trycloudflare.com/demo**, checked 10/10 rounds plus the fresh-browser demo check (desktop and phone, 6/6 thumbnails, drawer, 0 localhost requests). The submission must use the new URL.
+- **UI polish (1dd1144):** brand tile, elevated cards (`shadow-card`/`shadow-lift` tokens), pill badges and chips, segmented Brief/queue control, accent-edged alert and queue cards, hover-lift page thumbnails, login card.
+- **Voice (1dd1144):** kiosk Record/Stop (auto-stop 25 s), cancel, local playback, send to `/api/kiosk/[token]/answers` (multipart), local faster-whisper small (CPU int8; weights downloaded today, ~480 MB) → read-back with सही है / बदलें / फिर से बोलें (supersedes, no duplicate).
+- **Measured:** `tests/live/voice-flow.ts` 8/8 on an isolated server and 8/8 through the public HTTPS URL (synthetic English SAPI clip via Chromium fake mic; 13–23 s send → transcript; ASR 5–11 s + translate 4–8 s). Spoken urgent words ("chest pain") pause intake and alert staff. ASR error seen: "25 milligram" → "25 ml". Hindi not tested with a real speaker.
 
 ## 14 Oct ~13:45 IST: cleanup and third tunnel
-- Deleted the voice-test encounters D21/D22 (backup `.data/pglite-backup-1909-before-voice-tests`). Staff list: D16 (demo, replay), D18 (not ours), D20 (LIVE recording run).
-- The second quick tunnel also died (QUIC control-stream failures from ~08:13 UTC; hostname NXDOMAIN), so both dead cloudflared processes were stopped. New tunnel over HTTP/2: **https://cheaper-tray-berlin-ethnic.trycloudflare.com/demo**. Checked 8/8 rounds plus the fresh-browser demo check (desktop and phone, 6/6 thumbnails, drawer, 0 localhost requests, /staff still asks for the passcode).
-- Quick tunnels are not durable on this network. For anything longer-lived, use a named Cloudflare tunnel or a real deployment.
+- Deleted the voice-test encounters D21/D22. Staff list: D16 (demo, replay), D18, D20.
+- Note: Temporary Cloudflare Quick Tunnels (`*.trycloudflare.com`) from Oct 14 are ephemeral and must NOT be relied upon for the Nov 2026 submission.
+
+## 28 Nov 2026: Scaler × WisprFlow Round 2 — Startup UI Polish & Final Verification
+- **UI/UX polish (`app/globals.css`, `components/Launchpad.tsx`, `app/demo/page.tsx`, `components/staff/ui.tsx`, `components/staff/StaffApp.tsx`, `components/staff/BriefView.tsx`, `components/staff/EvidenceDrawer.tsx`):**
+  - Clinical-precision light palette tokens (`#F5F7F6` page, `#112A36` ink, `#0F6E66` teal) and cohesive border/shadow hierarchy across Launchpad (`/`), Demo (`/demo`), Staff Login & Workspace (`/staff`), Nurse Review Queue, Evidence Drawer, and Side-by-Side Kiosk.
+  - Fixed left-rail encounter card clipping (`flex flex-col` + `min-w-0` + `truncate`), kept desktop `1366px` top header bar single-row with truncated provider tooltip, and made the side-by-side Patient Kiosk stack cleanly below `<1280px` (`flex-col xl:flex-row`) so tablet (`768px`) views have zero overlap or horizontal overflow.
+- **Verification after final edit (`next@16.4.6`, Turbopack build):**
+  - `npm run lint`: pass (0 problems).
+  - `npm run typecheck`: pass (`next typegen && tsc --noEmit`).
+  - `npx vitest run`: **78/78 pass** (4 test files).
+  - `npm run build` (Next.js `16.4.6` Turbopack): pass (`next build` required outside sandbox on Windows OneDrive due to junction permissions; compiles full Tailwind v4 CSS).
+  - Playwright E2E gate (`tests/e2e/gate.ts` on Edge): **22/22 pass**, `0` failures, `0` horizontal overflow at `390x844`, `768x1024`, and `1366x768`.
+  - Docker Compose (`$env:PORT='3010'; docker compose up --build -d web`, host port `3010` due to pre-existing local `falkordb` binding `:3000`): both `parchi_aayu-ml-1` and `parchi_aayu-web-1` healthy; `/api/health` returned `ready: true`, `speech_ready: true`, `asr_loaded: true` (`faster_whisper 1.2.1`); live Edge UI check passed across `/`, `/demo`, `/staff` (brief, nurse queue, evidence drawer, side-by-side kiosk), and mobile `/k/[token]`.
+- **Remaining before final submission:**
+  - Review `git status` / `git diff`, commit and push to public GitHub repository (`BEAST04289/Parchi_aayu`), and decide whether to remove the older `parchi-round2/` copy before pushing.
+  - Record the <=3 min YouTube demo video and export `docs/PITCH_DECK.md` to PDF.

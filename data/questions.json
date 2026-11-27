@@ -30,8 +30,9 @@
   "candidates": [
     { "id": "onset_missing", "priority": 1, "audio": "q_onset.mp3", "hi": "यह परेशानी कब से है?", "en": "Since when have you had this problem?", "why_en": "A complaint was recorded without when it started." },
     { "id": "medicine_old_or_new", "priority": 2, "audio": "q_old_new.mp3", "hi": "आप पुरानी दवा ले रहे हैं या नए पर्चे वाली?", "en": "Are you taking the old medicine or the one on the new prescription?", "why_en": "Two papers show different strengths of the same medicine.", "details_from": "verified med_strength facts of the changed medicine, e.g. 'पर्चों में: 25 mg (14 Aug) · 50 mg (04 Sep)'" },
-    { "id": "medicine_unknown", "priority": 3, "audio": "q_unknown_med.mp3", "hi": "क्या आप दवा की पट्टी या डिब्बे की फोटो दिखा सकते हैं?", "en": "Can you show a photo of the medicine strip or box?", "why_en": "A tablet was described without a name." },
-    { "id": "page_identity", "priority": 4, "audio": "q_identity.mp3", "hi": "क्या यह पर्चा आपका है?", "en": "Is this paper yours?", "why_en": "A page shows a different name." },
-    { "id": "patient_concern", "priority": 5, "audio": "q_concern.mp3", "hi": "डॉक्टर को कौन सी बात ज़रूर बताना चाहते हैं?", "en": "What do you especially want the doctor to know?", "why_en": "Optional last question if fewer than 3 were asked." }
+    { "id": "stopped_medicine_details", "priority": 3, "audio": "q_stopped_med.mp3", "hi": "आपने पुरानी दवा कब बंद की थी? क्या आपको उस दवा का नाम याद है?", "en": "When did you stop that medicine, and do you remember its name?", "why_en": "You mentioned stopping a previous medicine without its timing or name." },
+    { "id": "medicine_unknown", "priority": 4, "audio": "q_unknown_med.mp3", "hi": "क्या आप दवा की पट्टी या डिब्बे की फोटो दिखा सकते हैं?", "en": "Can you show a photo of the medicine strip or box?", "why_en": "A tablet was described without a name." },
+    { "id": "page_identity", "priority": 5, "audio": "q_identity.mp3", "hi": "क्या यह पर्चा आपका है?", "en": "Is this paper yours?", "why_en": "A page shows a different name." },
+    { "id": "patient_concern", "priority": 6, "audio": "q_concern.mp3", "hi": "डॉक्टर को कौन सी बात ज़रूर बताना चाहते हैं?", "en": "What do you especially want the doctor to know?", "why_en": "Optional last question if fewer than 3 were asked." }
   ]
 }

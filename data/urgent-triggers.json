@@ -5,12 +5,12 @@
     {
       "id": "chest_pain",
       "label_en": "Chest pain",
-      "phrases": ["सीने में दर्द", "सीने में तेज दर्द", "छाती में दर्द", "छाती में भारीपन", "सीने में भारीपन", "seene mein dard", "seene me dard", "sine me dard", "chhati mein dard", "chhati me dard", "chest pain", "chest mein dard", "chest me dard"]
+      "phrases": ["सीने में दर्द", "सीने में तेज दर्द", "सीने में दिक्कत", "सीने में बहुत दिक्कत", "छाती में दर्द", "छाती में भारीपन", "सीने में भारीपन", "seene mein dard", "seene me dard", "sine me dard", "seene mein dikkat", "chhati mein dard", "chhati me dard", "chest pain", "pain in my chest", "pain in the chest", "pain in chest", "chest mein dard", "chest me dard"]
     },
     {
       "id": "breathing",
       "label_en": "Breathing difficulty",
-      "phrases": ["साँस नहीं आ रही", "सांस नहीं आ रही", "साँस लेने में तकलीफ", "सांस लेने में तकलीफ", "साँस फूल रही", "सांस फूल रही", "saans nahi aa rahi", "sans nahi aa rahi", "saans lene mein takleef", "saans phool rahi", "cannot breathe", "can't breathe", "breathless"]
+      "phrases": ["साँस नहीं आ रही", "सांस नहीं आ रही", "साँस लेने में तकलीफ", "सांस लेने में तकलीफ", "साँस लेने में दिक्कत", "सांस लेने में दिक्कत", "साँस फूल रही", "सांस फूल रही", "saans nahi aa rahi", "sans nahi aa rahi", "saans lene mein takleef", "saans lene mein dikkat", "saans phool rahi", "cannot breathe", "can't breathe", "breathless", "difficulty breathing", "difficulty in breathing", "in my breathing"]
     },
     {
       "id": "fainting",

@@ -57,10 +57,15 @@ export function buildBrief(b: Bundle, now: Date = new Date()): Brief {
     const words = s.kind === 'typed' ? s.typed_text : s.transcript_hi;
     if (!words) continue;
     const q = s.question_id ? b.questions.find((x) => x.id === s.question_id) : undefined;
+    const prev = s.supersedes_id ? srcById.get(s.supersedes_id) : undefined;
+    const prevWords = prev ? (prev.kind === 'typed' ? prev.typed_text : prev.transcript_hi) : null;
     reason.push({
       id: `ans-${s.id}`, text: s.transcript_en ?? words, text_hi: words, text_en_by: s.transcript_en ? s.translation_by : null,
       refs: [ref(s.id)], check: 'verbatim', origin: 'patient_reported',
       ...(q ? { asked: candidateText(q.candidate_id)?.en ?? q.candidate_id } : {}),
+      ...(prev && prevWords && (prev.kind === 'clip' || prev.kind === 'typed')
+        ? { corrected_from: { label: prev.label, text: prevWords, kind: prev.kind } }
+        : {}),
     });
   }
   const seenReason = new Set<string>();

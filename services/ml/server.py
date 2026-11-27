@@ -23,12 +23,13 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-HOST = "127.0.0.1"
+HOST = os.environ.get("ML_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ML_PORT", "8765"))
 TOKEN = os.environ.get("ML_SERVICE_TOKEN", "")
 MAX_BODY = 12 * 1024 * 1024
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")
 WHISPER_COMPUTE = os.environ.get("WHISPER_COMPUTE", "int8")
+WHISPER_BEAM_SIZE = max(1, int(os.environ.get("WHISPER_BEAM_SIZE", "2")))
 
 _ocr = None
 _ocr_lock = threading.Lock()
@@ -61,7 +62,10 @@ def get_asr():
         import faster_whisper
         _versions["faster_whisper"] = getattr(faster_whisper, "__version__", "?")
         t = time.time()
-        _asr = WhisperModel(WHISPER_MODEL, device="cpu", compute_type=WHISPER_COMPUTE)
+        try:
+            _asr = WhisperModel(WHISPER_MODEL, device="cpu", compute_type=WHISPER_COMPUTE, local_files_only=True)
+        except Exception:
+            _asr = WhisperModel(WHISPER_MODEL, device="cpu", compute_type=WHISPER_COMPUTE)
         log(f"ASR loaded (whisper {WHISPER_MODEL}, cpu {WHISPER_COMPUTE}) in {time.time() - t:.1f}s")
     return _asr
 
@@ -126,21 +130,79 @@ def run_ocr(data: bytes, params=None):
     }
 
 
+def _is_usable_char(ch: str) -> bool:
+    o = ord(ch)
+    if ch.isspace() or 0x20 <= o <= 0x024F or 0x0900 <= o <= 0x097F:
+        return True
+    return ch in "।॥–—‘’“”₹•…"
+
+
+def _needs_translate_fallback(segs, text: str, duration_s: float) -> bool:
+    """Detect Devanagari repetition loops or multi-script Whisper hallucinations."""
+    if not text.strip():
+        return duration_s >= 1.5
+    if "\ufffd" in text:
+        return True
+    stray = sum(1 for ch in text if not _is_usable_char(ch))
+    if stray >= 2:
+        return True
+    if any(getattr(s, "compression_ratio", 1.0) > 2.4 for s in segs):
+        return True
+    words = text.lower().split()
+    if len(words) >= 8 and len(set(words)) <= max(2, len(words) // 4):
+        return True
+    return False
+
+
 def run_asr(data: bytes, params):
-    language = params.get("language", ["hi"])[0] or None
+    raw_lang = (params.get("language", ["auto"])[0] or "").strip().lower()
+    # Map Hinglish / auto / blank to None so faster-whisper runs automatic language detection.
+    language = None if raw_lang in ("", "auto", "hinglish") else raw_lang
     task = params.get("task", ["transcribe"])[0]
     prompt = params.get("initial_prompt", [None])[0]
     cold = _asr is None
     with tempfile.NamedTemporaryFile(suffix=".audio", delete=False) as f:
         f.write(data)
         path = f.name
+    fallback_task = None
     try:
         with _asr_lock:
             model = get_asr()
             t = time.time()
-            segments, info = model.transcribe(path, language=language, task=task, beam_size=5, vad_filter=True,
-                                              initial_prompt=prompt, condition_on_previous_text=False)
-            segs = [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in segments]
+            # Single-pass deterministic decode (temperature=0.0) prevents 90s+ random-sampling loops on noisy mic clips.
+            raw_segs_iter, info = model.transcribe(
+                path,
+                language=language,
+                task=task,
+                beam_size=WHISPER_BEAM_SIZE,
+                temperature=0.0,
+                vad_filter=True,
+                initial_prompt=prompt,
+                condition_on_previous_text=False,
+                no_repeat_ngram_size=4,
+                repetition_penalty=1.1,
+            )
+            raw_segs = list(raw_segs_iter)
+            segs = [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in raw_segs if s.text.strip()]
+            text = " ".join(s["text"] for s in segs).strip()
+            if task == "transcribe" and language != "en" and _needs_translate_fallback(raw_segs, text, getattr(info, "duration", 0.0)):
+                fb_lang = language or (info.language if getattr(info, "language", None) in ("hi", "en") else "hi")
+                fb_iter, fb_info = model.transcribe(
+                    path,
+                    language=fb_lang,
+                    task="translate",
+                    beam_size=WHISPER_BEAM_SIZE,
+                    temperature=0.0,
+                    vad_filter=True,
+                    condition_on_previous_text=False,
+                    no_repeat_ngram_size=4,
+                    repetition_penalty=1.1,
+                )
+                fb_segs = [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in fb_iter if s.text.strip()]
+                fb_text = " ".join(s["text"] for s in fb_segs).strip()
+                if fb_text and not _needs_translate_fallback([], fb_text, 0.0):
+                    segs, text, info = fb_segs, fb_text, fb_info
+                    fallback_task = "translate"
             ms = int((time.time() - t) * 1000)
     finally:
         try:
@@ -148,9 +210,10 @@ def run_asr(data: bytes, params):
         except OSError:
             pass
     return {
-        "text": " ".join(s["text"] for s in segs).strip(), "segments": segs, "language": info.language,
+        "text": text, "segments": segs, "language": info.language,
         "language_probability": round(info.language_probability, 3), "duration_s": round(info.duration, 2),
-        "ms": ms, "cold": cold, "task": task,
+        "ms": ms, "cold": cold, "task": fallback_task or task,
+        **({"fallback_task": fallback_task} if fallback_task else {}),
         "model": f"faster-whisper {_versions.get('faster_whisper', '?')} {WHISPER_MODEL} (local, CPU {WHISPER_COMPUTE})",
     }
 
@@ -215,6 +278,14 @@ def main():
     if not TOKEN or len(TOKEN) < 16:
         print("ML_SERVICE_TOKEN (16+ chars) must be set", file=sys.stderr)
         sys.exit(2)
+    if os.environ.get("ML_PRELOAD_ASR", "1") == "1":
+        def _warm():
+            with _asr_lock:
+                try:
+                    get_asr()
+                except Exception as e:
+                    log(f"ASR preload skipped: {e}")
+        threading.Thread(target=_warm, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     log(f"listening on http://{HOST}:{PORT} (OCR RapidOCR, whisper {WHISPER_MODEL})")
     srv.serve_forever()

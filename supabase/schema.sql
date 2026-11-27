@@ -14,7 +14,7 @@ create table if not exists encounters (
   patient_name text not null,
   patient_age int,
   patient_ref text,
-  language text not null default 'hi' check (language in ('hi','en')),
+  language text not null default 'hi',
   voice_consent boolean,
   mode text not null default 'live' check (mode in ('live','replay','manual')),
   status text not null default 'intake' check (status in ('intake','paused_urgent','ready')),
@@ -71,6 +71,8 @@ create table if not exists sources (
   created_at timestamptz not null default now(),
   unique (encounter_id, seq)
 );
+alter table encounters drop constraint if exists encounters_language_check;
+alter table encounters add constraint encounters_language_check check (language in ('hi','en','hinglish'));
 alter table sources add column if not exists processing_started_at timestamptz;
 alter table sources add column if not exists claim_id uuid;
 alter table sources add column if not exists provider_info jsonb;
