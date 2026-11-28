@@ -128,7 +128,7 @@ All environment variables are optional for booting and demonstrating the core vo
 
 ## Verified Status & Honest Limitations (28 Nov 2026)
 
-> Every figure below reflects verified execution in this repository (full command logs in [`docs/HANDOFF.md`](docs/HANDOFF.md)).
+> Every figure below reflects verified command execution against this repository.
 
 - **Lint & Typecheck:** `npm run lint` (`0` errors) and `npm run typecheck` (`next typegen && tsc --noEmit`) pass cleanly on `next@16.4.6`.
 - **Security Audit:** `npm audit` and `npm audit --omit=dev` both report **`0` vulnerabilities**.
@@ -142,12 +142,8 @@ All environment variables are optional for booting and demonstrating the core vo
 
 ---
 
-## Submission Artifacts & Documentation
+## Submission Artifacts & Architecture
 
 - **Pitch Deck (PDF):** [`docs/Parchi_Voice_Pitch_Deck.pdf`](docs/Parchi_Voice_Pitch_Deck.pdf) (10 slides, selectable text, 3.29 MB)
-- **Pitch Deck Source:** [`docs/PITCH_DECK.md`](docs/PITCH_DECK.md)
-- **3-Min Demo Script:** [`docs/DEMO.md`](docs/DEMO.md)
-- **Engineering Handoff Log:** [`docs/HANDOFF.md`](docs/HANDOFF.md)
-- **Architecture & Schema:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- **Acceptance Matrix:** [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)
-- **Round 2 Master Plan & Verdict:** [`PLAN.md`](PLAN.md) · [`docs/SCALER_VERDICT.md`](docs/SCALER_VERDICT.md) · [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md)
+- **Architecture & Database Schema:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Product Spec & Clinical Guardrails:** [`docs/PRODUCT.md`](docs/PRODUCT.md) · [`docs/UI_SPEC.md`](docs/UI_SPEC.md)

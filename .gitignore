@@ -53,3 +53,12 @@ next-env.d.ts
 /.next-test/
 /.next-live/
 /.next-v*/
+
+# local planning, handoff, verdict, and demo script docs (excluded from GitHub)
+/PLAN.md
+/docs/ACCEPTANCE.md
+/docs/BUILD_PLAN.md
+/docs/DEMO.md
+/docs/HANDOFF.md
+/docs/PITCH_DECK.md
+/docs/SCALER_VERDICT.md
