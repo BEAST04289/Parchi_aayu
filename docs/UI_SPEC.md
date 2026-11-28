@@ -1,6 +1,6 @@
 # UI Implementation Specification — Parchi Voice (Round 2)
 
-> Reflects the actual routes (`/`, `/k/[token]`, `/staff`, `/demo`) and defines the **voice-first Round 2 upgrades** under `PLAN.md`.
+> Reflects the actual routes (`/`, `/k/[token]`, `/staff`, `/demo`) and the voice-first UI system across patient kiosk and clinician brief screens.
 
 ---
 

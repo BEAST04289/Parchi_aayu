@@ -1,6 +1,6 @@
 # Architecture & Data Boundaries (As Built + Round 2 Docker Target)
 
-> Reflects the **actual codebase** in `BEAST04289/Parchi_aayu` (`lib/db.ts`, `supabase/schema.sql`, `services/ml/server.py`, `lib/brief/build.ts`) plus the Round 2 voice-first and Docker Compose updates defined in `PLAN.md`.
+> Reflects the **actual codebase** in `BEAST04289/Parchi_aayu` (`lib/db.ts`, `supabase/schema.sql`, `services/ml/server.py`, `lib/brief/build.ts`) including the voice-first patient kiosk and Docker Compose setup.
 
 ---
 

@@ -1,6 +1,6 @@
 # Product Contract — Parchi Voice (Scaler × WisprFlow Round 2)
 
-> **Scope note:** Updated from the Aayu T01 contract to match **Scaler × WisprFlow: Build for Bharat (Round 2)** under `PLAN.md`.
+> **Scope note:** Product behavior and clinical guardrails for **Parchi Voice (Scaler × WisprFlow: Build for Bharat · Round 2)**.
 
 ---
 
