@@ -2,7 +2,7 @@
 
 ## 28 Nov 2026 — Scaler × WisprFlow Round 2 Docker, Audit & Speech Validation
 
-**Repository state:** Built on `BEAST04289/Parchi_aayu` (`main` @ `61a0222`) in `c:\Users\shaur\OneDrive\Desktop\Parchi_aayu` (local uncommitted Round 2 changes, `Next.js 16.4.6` upgrade, cross-platform `package-lock.json` + `Dockerfile` fixes; local diff checkpoint saved out-of-tree before Docker verification; nothing pushed or submitted). Left `parchi-round2/` untouched after comparing all `46` files against root (`ONLY_IN_R2=0`, `HASH_DIFFS_VS_ROOT=38` — earlier pre-scaffold docs/prompts/data copy, excluded by `.dockerignore`; decide whether to delete before `git add`).
+**Repository state:** Public repository `BEAST04289/Parchi_aayu` (`main`, release candidate `92df92e` plus subsequent docs/deck sync commit; `Next.js 16.4.6`, cross-platform `package-lock.json` + `Dockerfile`, `docker-compose.yml`, `.env.example`, updated `README.md`, and exported `docs/Parchi_Voice_Pitch_Deck.pdf`). `parchi-round2/` (`46` older pre-scaffold files, `ONLY_IN_R2=0`) was kept untracked locally and excluded from GitHub and Docker (`.dockerignore`); `rc-checkpoint-20261127.patch` is preserved out-of-tree. Clean fresh-clone check of `BEAST04289/Parchi_aayu` confirmed zero `.env`, zero `parchi-round2/`, `docs/Parchi_Voice_Pitch_Deck.pdf` present, and `docker compose config -q` exit `0`.
 
 ### Validation Fixes & Dependency Updates Applied
 - **`P3` Playwright locator scope (`tests/e2e/gate.ts`, `components/staff/BriefView.tsx`):** Fixed the `task-730` strict-mode failure (`getByRole('img', { name: 'Original page p1' })` matching both the strip thumbnail and drawer image) by scoping `tests/e2e/gate.ts:226` to `staff.getByRole('dialog', { name: 'Source evidence' }).getByRole('img', { name: 'Original page p1' })` (without `.first()`) and setting decorative `alt=""` on strip thumbnails inside `aria-label="Open source ..."` buttons in `components/staff/BriefView.tsx:141`.
@@ -48,9 +48,9 @@
   1. Whisper `small` (`language=None`) transliterated Hinglish English words (`stomach pain`, `fever`, `Metoprolol`) into Devanagari phonetics (`स्तमक पेन`, `फीवन`, `मेटोप्रोल`), and slightly slurred rapid spoken Devanagari (`"सीने में बहुत दिक्कत होरी"`, while Whisper's async `translate` task rendered clean English).
   2. Misrecognized filler (`"औरे नहीं"`) bypassed `"अरे नहीं"` backtrack cue detection in `Case 4a`.
 
-#### Not Yet Tested (Requires Human Action Before Submission Claims)
+#### Not Yet Tested / Remaining Human Submission Steps
 - **Additional Real Human Speaker Clips (Hinglish & Indian English + Spoken Correction Live in Chrome):** `D24` human Hindi mic clip (`24.9 s`) is verified live; still run live-mic human clips for Hinglish, Indian English, and spoken correction before recording the final demo video.
-- **Final Submission Deliverables:** Recording the ≤3:00 YouTube demo, exporting `docs/PITCH_DECK.md` to text-selectable PDF (≤10 MB), deleting untracked `parchi-round2/` before `git add`, and `git commit` + `git push` after final review.
+- **Final Portal Submission:** Record the ≤3:00 Public/Unlisted YouTube demo and submit repo + YouTube link + exported `docs/Parchi_Voice_Pitch_Deck.pdf` on the Scaler portal before 30 Nov, 11:59 PM IST. *(Repo push `92df92e` and selectable-text PDF export are already completed.)*
 
 ---
 
@@ -154,6 +154,8 @@ With `DATABASE_URL` set: run `npm run db:migrate` once, then the same commands. 
   - `npm run build` (Next.js `16.4.6` Turbopack): pass (`next build` required outside sandbox on Windows OneDrive due to junction permissions; compiles full Tailwind v4 CSS).
   - Playwright E2E gate (`tests/e2e/gate.ts` on Edge): **22/22 pass**, `0` failures, `0` horizontal overflow at `390x844`, `768x1024`, and `1366x768`.
   - Docker Compose (`$env:PORT='3010'; docker compose up --build -d web`, host port `3010` due to pre-existing local `falkordb` binding `:3000`): both `parchi_aayu-ml-1` and `parchi_aayu-web-1` healthy; `/api/health` returned `ready: true`, `speech_ready: true`, `asr_loaded: true` (`faster_whisper 1.2.1`); live Edge UI check passed across `/`, `/demo`, `/staff` (brief, nurse queue, evidence drawer, side-by-side kiosk), and mobile `/k/[token]`.
-- **Remaining before final submission:**
-  - Review `git status` / `git diff`, commit and push to public GitHub repository (`BEAST04289/Parchi_aayu`), and decide whether to remove the older `parchi-round2/` copy before pushing.
-  - Record the <=3 min YouTube demo video and export `docs/PITCH_DECK.md` to PDF.
+- **Public Release & Pitch Deck Export (Completed 28 Nov 2026):**
+  - Updated `docs/PITCH_DECK.md` with verified July–August 2026 PIB statistics (`15.35 lakh` IMR doctors, `7.52 lakh` AYUSH, `5.36 lakh` HFR facilities, `25 crore+` Scan and Register OPD registrations), adjacent-workflow positioning, and explicit bottom-up pilot formula; exported `docs/Parchi_Voice_Pitch_Deck.pdf` (`10` widescreen slides, selectable text verified via PyMuPDF, ~`3.3 MB`).
+  - Polished `README.md` and pushed release candidate commit **`92df92e`** to `https://github.com/BEAST04289/Parchi_aayu` (`54` files, `parchi-round2/` excluded), verified via a clean temporary clone (`docker compose config -q` exit `0`), followed by `docs/HANDOFF.md` and Slide 1 cover consistency sync.
+- **Remaining before portal submission:**
+  - Verify real-human Hinglish/Indian-English live microphone capture in Chrome, record the ≤3 min YouTube demo, and submit on Scaler (`parchi-round2/` remains local & untracked).
